@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
@@ -74,13 +75,13 @@ class RefreshToken extends Model
         return self::where('fk_user_id', $userId)
             ->where('expires_at', '>', now())
             ->where('revoked_at', null)
-            ->get(['id', 'ip_address', 'user_agent', 'expires_at'])
+            ->get(['uuid'])
             ->toArray();
     }
 
-    public static function revokeActiveSession(int $userId, int $refreshTokenId): bool {
+    public static function revokeActiveSession(int $userId, string $refreshTokenId): bool {
         $activeSessionRecord = self::where('fk_user_id', $userId)
-            ->where('id', $refreshTokenId)
+            ->where('uuid', $refreshTokenId)
             ->where('expires_at', '>', now())
             ->where('revoked_at', null)
             ->first();
@@ -88,10 +89,8 @@ class RefreshToken extends Model
         if(empty($activeSessionRecord)) {
             return false;
         }
-        
-        $updated = $activeSessionRecord->update([
-            'revoked_at' => now()
-        ]);
+        $activeSessionRecord->revoked_at = Carbon::now();
+        $updated = $activeSessionRecord->save();
 
         return $updated;
     }

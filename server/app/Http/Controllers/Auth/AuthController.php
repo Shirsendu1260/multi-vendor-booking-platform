@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Resources\UserResource;
 use App\Libraries\ApiResponse;
 use App\Libraries\TokenHelper;
 use App\Services\Auth\AuthService;
@@ -24,6 +25,9 @@ class AuthController extends Controller
 
         $result = $this->service->register($data);
 
+        // Shape user data
+        $result['user'] = new UserResource($result['user']);
+
         // Get refresh token and unset the tokens array
         $refreshToken = $result['tokens']['refresh_token'];
         unset($result['tokens']['refresh_token']);
@@ -39,6 +43,9 @@ class AuthController extends Controller
 
         $result = $this->service->login($data);
 
+        // Shape user data
+        $result['user'] = new UserResource($result['user']);
+
         // Get refresh token and unset the tokens array
         $refreshToken = $result['tokens']['refresh_token'];
         unset($result['tokens']['refresh_token']);
@@ -53,6 +60,9 @@ class AuthController extends Controller
         $data['user_agent'] = $request->userAgent();
 
         $result = $this->service->refresh($data);
+
+        // Shape user data
+        $result['user'] = new UserResource($result['user']);
 
         // Get refresh token and unset the tokens array
         $refreshToken = $result['tokens']['refresh_token'];

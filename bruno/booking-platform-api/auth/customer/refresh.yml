@@ -8,6 +8,15 @@ http:
   url: "{{server}}/auth/refresh"
   auth: inherit
 
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const accessToken = res.getBody()?.data?.tokens?.access_token;
+        if((accessToken != null) && (accessToken != undefined)) {
+          bru.setEnvVar('access_token', accessToken);  
+        }
+
 settings:
   encodeUrl: true
   timeout: 0
