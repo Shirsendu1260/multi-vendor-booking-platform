@@ -22,7 +22,7 @@ runtime:
   scripts:
     - type: after-response
       code: |-
-        const accessToken = res.getBody()?.tokens?.access_token;
+        const accessToken = res.getBody()?.data?.tokens?.access_token;
         if((accessToken != null) && (accessToken != undefined)) {
           bru.setEnvVar('access_token', accessToken);  
         }

@@ -33,8 +33,11 @@ class AuthController extends Controller
     }
 
     public function login(LoginRequest $request) {
-        $credentials = $request->validated();
-        $result = $this->service->login($credentials);
+        $data = $request->validated();
+        $data['ip_address'] = $request->ip();
+        $data['user_agent'] = $request->userAgent();
+
+        $result = $this->service->login($data);
 
         // Get refresh token and unset the tokens array
         $refreshToken = $result['tokens']['refresh_token'];
