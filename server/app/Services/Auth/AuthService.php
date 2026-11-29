@@ -29,14 +29,14 @@ class AuthService {
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'phone' => $data['phone'] ?? null,
+            'phone' => $data['phone'] ?: null,
         ]);
 
         // Create tokens
         $tokens = TokenHelper::createTokens(
             $user, 
-            $data['ip_address'] ?? null,
-            $data['user_agent'] ?? null
+            $data['ip_address'] ?: '',
+            $data['user_agent'] ?: ''
         );
 
         $result = [
@@ -49,7 +49,7 @@ class AuthService {
 
     public function login(array $credentials): array {
         // Attempt to authenticate the user
-        $attemptAuth = Auth::setTTL(config('jwt.ttl'))->attempt([
+        $attemptAuth = Auth::setTTL((int) config('jwt.ttl'))->attempt([
             'email' => $credentials['email'],
             'password' => $credentials['password'],
         ]);
@@ -61,8 +61,8 @@ class AuthService {
         $user = Auth::user();
         $tokens = TokenHelper::createTokens(
             $user, 
-            $credentials['ip_address'] ?? null,
-            $credentials['user_agent'] ?? null
+            $credentials['ip_address'] ?: '',
+            $credentials['user_agent'] ?: ''
         );
 
         $result = [
@@ -75,7 +75,7 @@ class AuthService {
 
     public function refresh(array $data): array {
         // If the refresh token is not provided, throw an exception
-        $plainRefreshToken = $data['refresh_token'] ?? null;
+        $plainRefreshToken = $data['refresh_token'] ?: null;
         if(!$plainRefreshToken) {
             throw new AuthenticationException(__('auth.refresh_token_required'));
         }
@@ -86,7 +86,7 @@ class AuthService {
         // manually pass in the raw refresh token, and verify its signature and validity to fetch and return the matching 
         // User from the database.
         // In simple words, this means "check if the refresh token is valid and not expired, and get the user associated with it."
-        $user = Auth::setTTL(config('jwt.refresh_ttl'))->setToken($plainRefreshToken)->authenticate();
+        $user = Auth::setTTL((int) config('jwt.refresh_ttl'))->setToken($plainRefreshToken)->authenticate();
         if(!$user) {
             throw new AuthenticationException(__('auth.invalid_refresh_token'));
         }
@@ -102,8 +102,8 @@ class AuthService {
         // If the refresh token is absolutely valid, issue new pair of tokens (access + refresh)
         $tokens = TokenHelper::createTokens(
             $user,
-            $data['ip_address'] ?? null,
-            $data['user_agent'] ?? null
+            $data['ip_address'] ?: '',
+            $data['user_agent'] ?: ''
         );
 
         $result = [
@@ -116,15 +116,15 @@ class AuthService {
 
     public function logout(array $data): void {
         // If the tokens are not provided, throw an exception
-        $plainRefreshToken = $data['refresh_token'] ?? null;
-        $plainAccessToken = $data['access_token'] ?? null;
+        $plainRefreshToken = $data['refresh_token'] ?: null;
+        $plainAccessToken = $data['access_token'] ?: null;
         if(!$plainRefreshToken || !$plainAccessToken) {
             throw new AuthenticationException(__('auth.tokens_required'));
         }
 
         // Validation 1:
         // Validate the refresh token (the JWT) and get the user associated with it
-        $user = Auth::setTTL(config('jwt.refresh_ttl'))->setToken($plainRefreshToken)->authenticate();
+        $user = Auth::setTTL((int) config('jwt.refresh_ttl'))->setToken($plainRefreshToken)->authenticate();
         if(!$user) {
             throw new AuthenticationException(__('auth.invalid_refresh_token'));
         }
@@ -153,7 +153,7 @@ class AuthService {
 
         // Validation 3:
         // Validate the access token (the JWT) and get the user associated with it
-        $user = Auth::setTTL(config('jwt.ttl'))->setToken($plainAccessToken)->authenticate();
+        $user = Auth::setTTL((int) config('jwt.ttl'))->setToken($plainAccessToken)->authenticate();
         if(!$user) {
             throw new AuthenticationException(__('auth.invalid_access_token'));
         }

@@ -1,0 +1,22 @@
+info:
+  name: revoke-session
+  type: http
+  seq: 6
+
+http:
+  method: DELETE
+  url: "{{server}}/auth/sessions/:uuid"
+  params:
+    - name: uuid
+      value: ""
+      type: path
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

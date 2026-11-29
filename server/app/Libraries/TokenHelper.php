@@ -11,19 +11,19 @@ class TokenHelper {
     public static function createTokens(User $user, string $ipAddress, string $userAgent): array {
         // Create access token
         // Set the TTL (time to live) for the access token based on the configuration
-        $accessToken = Auth::setTTL(config('jwt.ttl'))->login($user);
+        $accessToken = Auth::setTTL((int) config('jwt.ttl'))->login($user);
 
         // Create refresh JWT token which contains user's ID
-        $refreshToken = Auth::setTTL(config('jwt.refresh_ttl'))->login($user);
+        $refreshToken = Auth::setTTL((int) config('jwt.refresh_ttl'))->login($user);
         $refreshTokenStr = (string) $refreshToken;
 
         // Store refresh token in database
         RefreshToken::create([
             'fk_user_id' => $user->id,
             'token_hash' => Hash::make($refreshTokenStr),
-            'ip_address' => $ipAddress ?? null,
-            'user_agent' => $userAgent ?? null,
-            'expires_at' => now()->addMinutes(config('jwt.refresh_ttl')),
+            'ip_address' => $ipAddress ?: null, // Returns $ipAddress if truthy, otherwise null
+            'user_agent' => $userAgent ?: null,
+            'expires_at' => now()->addMinutes((int) config('jwt.refresh_ttl')),
         ]);
 
         return [
@@ -56,7 +56,7 @@ class TokenHelper {
         return cookie(
             'refresh_token', // Cookie name
             $refreshToken, // Value (raw refresh token)
-            config('jwt.refresh_ttl'), // Lifetime in minutes
+            (int) config('jwt.refresh_ttl'), // Lifetime in minutes
             '/', // Path '/' means the cookie is valid for all routes
             null, // null = current host domain only (not shared with subdomains)
 

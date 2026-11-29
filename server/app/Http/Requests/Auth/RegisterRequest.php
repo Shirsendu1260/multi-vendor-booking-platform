@@ -29,7 +29,7 @@ class RegisterRequest extends FormRequest
             'password' => [
                 'required', 
                 'confirmed', // Checks against a matching 'password_confirmation' field
-                Password::min(8)->max(100)->letters()
+                Password::min(8)->max(100)
             ],
             'phone' => 'nullable|numeric|digits:10'
         ];
