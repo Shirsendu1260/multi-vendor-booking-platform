@@ -21,7 +21,7 @@ return new class extends Migration
             $table->string('user_agent', 500)->nullable();
             $table->timestamp('expires_at');
             $table->timestamp('revoked_at')->nullable();
-            $table->timestamps();
+            $table->timestamp('created_at');
         });
     }
 

@@ -4,6 +4,7 @@ namespace App\Libraries;
 
 use App\Models\RefreshToken;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
@@ -24,6 +25,7 @@ class TokenHelper {
             'ip_address' => $ipAddress ?: null, // Returns $ipAddress if truthy, otherwise null
             'user_agent' => $userAgent ?: null,
             'expires_at' => now()->addMinutes((int) config('jwt.refresh_ttl')),
+            'created_at' => Carbon::now()
         ]);
 
         return [
