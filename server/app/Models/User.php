@@ -3,6 +3,8 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+
+use App\MediaTypeEnum;
 use App\UserRoleEnum;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -76,6 +78,15 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
 
     public function refreshTokens() {
         return $this->hasMany(RefreshToken::class, 'fk_user_id');
+    }
+
+    public function media() {
+        return $this->morphMany(Media::class, name: 'model', type: 'model_type', id: 'fk_model_id');
+    }
+
+    public function profilePicture() {
+        return $this->morphOne(Media::class, 'model', 'model_type', 'fk_model_id')
+            ->where('media.type', MediaTypeEnum::ProfilePicture->value);
     }
 
 
