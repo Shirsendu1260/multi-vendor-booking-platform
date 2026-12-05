@@ -31,7 +31,8 @@ class RegisterRequest extends FormRequest
                 'confirmed', // Checks against a matching 'password_confirmation' field
                 Password::min(8)->max(100)
             ],
-            'phone' => 'nullable|numeric|digits:10'
+            'phone' => 'nullable|numeric|digits:10',
+            'profile_picture' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // Max size 2MB
         ];
     }
 }

@@ -8,14 +8,13 @@ erDiagram
     SLOTS ||--o| BOOKINGS : "booked as"
     USERS ||--o{ BOOKINGS : "makes"
     BOOKINGS ||--o| PAYMENTS : "paid via"
-    BOOKINGS ||--o| REVIEWS : "reviewed as"
-    USERS ||--o{ REVIEWS : "writes"
-    SERVICES ||--o{ REVIEWS : "receives"
     USERS ||--o{ VENDOR_PROFILES : "approved by (admin)"
     USERS ||--o{ REFRESH_TOKENS : "has"
+    USERS ||--o{ MEDIA : "owns (polymorphic)"
 
     USERS {
         bigint id PK
+        uuid uuid UK
         string name
         string email UK
         string password
@@ -74,21 +73,24 @@ erDiagram
         timestamp deleted_at
     }
 
-    REVIEWS {
-        bigint id PK
-        bigint fk_booking_id FK "unique"
-        bigint fk_customer_id FK
-        bigint fk_service_id FK
-        tinyint rating
-        text comment
-    }
-
     REFRESH_TOKENS {
         bigint id PK
         bigint fk_user_id FK
         string token_hash UK
         timestamp expires_at
         timestamp revoked_at
+    }
+
+    MEDIA {
+        bigint id PK
+        uuid uuid UK
+        bigint fk_model_id "polymorphic owner id"
+        string model_type "polymorphic owner class"
+        string type "e.g. profile_picture"
+        string cloudinary_public_id
+        string original_path
+        string thumbnail_path
+        string storage "local or cloudinary"
     }
 ```
 
@@ -97,6 +99,7 @@ erDiagram
 - `||--o{` means "one to many", one `VENDOR_PROFILES` row can have many `SERVICES` rows.
 - `||--o|` means "one to one", one `BOOKINGS` row has exactly one `PAYMENTS` row.
 - `FK "unique"` on a foreign key means that column also has a unique constraint, this is what makes `slot_id` on `bookings` guarantee one slot can never have two bookings.
+- `MEDIA` is **polymorphic** — `fk_model_id` + `model_type` together point at a row in *any* table, not a fixed foreign key to one table.
 
 ## Relationship summary
 
@@ -106,9 +109,9 @@ erDiagram
 - **slots → bookings**: one-to-one. Enforced by a unique constraint on `slot_id`, this is the database-level safety net against double-booking.
 - **users → bookings**: one-to-many. A customer can have many bookings.
 - **bookings → payments**: one-to-one. Each booking has exactly one payment record.
-- **bookings → reviews**: one-to-one. You can only review a booking you actually made, once.
 - **users → vendor_profiles (approved_by)**: a second relationship from `users`, representing which admin approved a given vendor.
 - **users → refresh_tokens**: one-to-many. Each login issues a new refresh token row; a user can have several active sessions (e.g. logged in on phone and laptop at once).
+- **users → media (polymorphic)**: one-to-many, filtered by `type` for single-purpose queries (e.g. `profilePicture()` fetches only the row where `type = profile_picture`).
 
 ## Why this is normalized
 

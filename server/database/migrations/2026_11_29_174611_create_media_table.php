@@ -18,6 +18,13 @@ return new class extends Migration
             $table->bigInteger('fk_model_id'); // ID of the owning record (user, service, etc.)
             $table->string('model_type', 255); // Which model owns it, e.g. 'App\Models\User'
             $table->string('type', 100); // cast to MediaTypeEnum in the model
+
+            // Unique identifier for the original file in Cloudinary, if stored there
+            $table->string('cloudinary_original_file_public_id')->nullable();
+
+            // Unique identifier for the thumbnail file in Cloudinary, if stored there
+            $table->string('cloudinary_thumbnail_file_public_id')->nullable();
+            
             $table->string('original_path');
             $table->string('thumbnail_path')->nullable(); // nullable, since not every media type needs a thumbnail
             $table->string('storage')->default('local'); // cast to MediaStorageTypeEnum in the model

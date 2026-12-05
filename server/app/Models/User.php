@@ -72,10 +72,6 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
         return $this->hasMany(Booking::class, 'fk_customer_id');
     }
 
-    public function reviews() {
-        return $this->hasMany(Review::class, 'fk_customer_id');
-    }
-
     public function refreshTokens() {
         return $this->hasMany(RefreshToken::class, 'fk_user_id');
     }

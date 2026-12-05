@@ -1,0 +1,10 @@
+{
+    "files.exclude": {
+        "**/.env": false
+    },
+    "github.copilot.enable": {
+        "*": true,
+        "env": false,
+        "dotenv": false
+    }
+}

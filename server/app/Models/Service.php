@@ -36,8 +36,4 @@ class Service extends Model
     public function slots() {
         return $this->hasMany(Slot::class, 'fk_service_id');
     }
-
-    public function reviews() {
-        return $this->hasMany(Review::class, 'fk_service_id');
-    }
 }
