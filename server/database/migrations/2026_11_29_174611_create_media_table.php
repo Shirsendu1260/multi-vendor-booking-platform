@@ -25,8 +25,8 @@ return new class extends Migration
             // Unique identifier for the thumbnail file in Cloudinary, if stored there
             $table->string('cloudinary_thumbnail_file_public_id')->nullable();
             
-            $table->string('original_path');
-            $table->string('thumbnail_path')->nullable(); // nullable, since not every media type needs a thumbnail
+            $table->string('original_path')->nullable(); // Filled only when media uploaded to local storage
+            $table->string('thumbnail_path')->nullable(); // Filled only when media uploaded to local storage
             $table->string('storage')->default('local'); // cast to MediaStorageTypeEnum in the model
             $table->timestamps();
         });

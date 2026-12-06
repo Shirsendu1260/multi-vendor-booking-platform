@@ -77,4 +77,8 @@ return [
         public_path('storage') => storage_path('app/public'),
     ],
 
+    'media_storage_type' => env('MEDIA_STORAGE_TYPE', 'local'), // local/cloudinary
+    'temp_upload_path' => env('TEMP_UPLOAD_PATH'),
+    'profile_picture_path' => env('PROFILE_PICTURES_PATH'),
+    'profile_picture_thumbnail_path' => env('PROFILE_PICTURES_THUMBNAILS_PATH'),
 ];

@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
     'fk_model_id',
     'model_type',
     'type',
+    'cloudinary_original_file_public_id',
+    'cloudinary_thumbnail_file_public_id',
     'original_path',
     'thumbnail_path',
     'storage'

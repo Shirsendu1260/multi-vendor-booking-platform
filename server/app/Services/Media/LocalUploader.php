@@ -21,8 +21,7 @@ class LocalUploader implements UploaderInterface {
             Storage::disk('local')->put($destinationPath, file_get_contents($localFilePath));
 
             return [
-                'path' => $destinationPath,
-                'url' => asset('storage/' . $destinationPath),
+                'path' => $destinationPath
             ];
         }
         catch (Exception $e) {
