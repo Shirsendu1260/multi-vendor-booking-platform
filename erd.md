@@ -35,6 +35,7 @@ erDiagram
 
     SERVICES {
         bigint id PK
+        uuid uuid UK
         bigint fk_vendor_profile_id FK
         string title
         text description
@@ -56,6 +57,7 @@ erDiagram
 
     BOOKINGS {
         bigint id PK
+        uuid uuid UK
         bigint fk_slot_id FK "unique"
         bigint fk_customer_id FK
         string status
@@ -75,6 +77,7 @@ erDiagram
 
     REFRESH_TOKENS {
         bigint id PK
+        uuid uuid UK
         bigint fk_user_id FK
         string token_hash UK
         timestamp expires_at
@@ -87,10 +90,10 @@ erDiagram
         bigint fk_model_id "polymorphic owner id"
         string model_type "polymorphic owner class"
         string type "e.g. profile_picture"
-        string cloudinary_public_id
-        string original_path
-        string thumbnail_path
-        string storage "local or cloudinary"
+        string cloudinary_original_file_public_id
+        string cloudinary_thumbnail_file_public_id
+        string cloudinary_original_secure_url
+        string cloudinary_thumbnail_secure_url
     }
 ```
 
