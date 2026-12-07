@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class AuthService {
+    /**
+     * @return array{user: User, tokens: array}
+     */
     public function register(array $data): array {
         // If the user already exists, throw an exception
         $userExists = User::existsByEmail($data['email']);

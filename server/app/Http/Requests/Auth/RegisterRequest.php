@@ -32,7 +32,7 @@ class RegisterRequest extends FormRequest
                 Password::min(8)->max(100)
             ],
             'phone' => 'nullable|numeric|digits:10',
-            'profile_picture' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // Max size 2MB
+            'profile_picture' => 'nullable|image|mimes:jpeg,png,jpg|max:7989', // Max size 7.2MB
         ];
     }
 }
