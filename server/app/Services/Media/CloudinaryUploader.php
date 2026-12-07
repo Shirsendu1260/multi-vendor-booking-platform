@@ -2,12 +2,11 @@
 
 namespace App\Services\Media;
 
-use App\Services\Media\UploaderInterface;
 use Cloudinary\Api\Upload\UploadApi;
 use Exception;
 use Illuminate\Support\Facades\Log;
 
-class CloudinaryUploader implements UploaderInterface {
+class CloudinaryUploader {
     private array $cloudinaryConfig;
     private UploadApi $uploadApi;
 
@@ -51,19 +50,17 @@ class CloudinaryUploader implements UploaderInterface {
         }
     }
 
-    public function delete(array $mediaInfo): bool {
-        $cloudinaryPublicId = $mediaInfo['public_id'] ?? null;
-
-        if(!$cloudinaryPublicId) {
+    public function delete(string $publicId): bool {
+        if(!$publicId) {
             Log::error('DELETE FAILED ERROR: No Cloudinary public_id provided.');
             return false;
         }
 
         try {
-            $deleteResult = $this->uploadApi->destroy($cloudinaryPublicId);
+            $deleteResult = $this->uploadApi->destroy($publicId);
             $deleteResult = json_decode(json_encode($deleteResult), true); // Convert to associative array
             Log::info('DELETE SUCCESSFUL ON CLOUDINARY.', [
-                'public_id' => $cloudinaryPublicId, 
+                'public_id' => $publicId, 
                 'result' => $deleteResult
             ]);
             return true;

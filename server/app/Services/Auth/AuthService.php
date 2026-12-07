@@ -182,4 +182,12 @@ class AuthService {
             throw new ModelNotFoundException(__('auth.session_revoke_failed'));
         }
     }
+
+    public function revokeAllSessions(User $user): void {
+        $isAllRefreshTokensRevoked = RefreshToken::revokeAllActiveSessions($user->id);
+
+        if(!$isAllRefreshTokensRevoked) {
+            throw new Exception(__('auth.all_sessions_revoke_failed'));
+        }
+    }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function() {
@@ -24,6 +25,12 @@ Route::prefix('v1')->group(function() {
 
         // Authenticated routes
         Route::middleware(['auth:api', 'throttle:30,1'])->group(function() {
+            Route::prefix('profile')->group(function() {
+                Route::get('/', [ProfileController::class, 'getProfile'])->name('auth.profile.getProfile');
+                Route::put('/', [ProfileController::class, 'updateProfile'])->name('auth.profile.updateProfile');
+                Route::put('/password', [ProfileController::class, 'changePassword'])->name('auth.profile.changePassword');
+            });
+
             Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
             Route::get('/sessions', [AuthController::class, 'activeSessions'])->name('auth.activeSessions');
             Route::delete('/sessions/{uuid}', [AuthController::class, 'revokeSession'])

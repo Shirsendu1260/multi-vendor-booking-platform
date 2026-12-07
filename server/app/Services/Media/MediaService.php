@@ -3,7 +3,6 @@
 namespace App\Services\Media;
 
 use App\Models\Media;
-use Exception;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Intervention\Image\ImageManager;
@@ -12,33 +11,18 @@ use Intervention\Image\Alignment;
 use Illuminate\Support\Facades\File;
 
 class MediaService {
-    private UploaderInterface $uploader;
-
-    public function __construct() {
-        $storageType = config('filesystems.media_storage_type'); // local/cloudinary
-
-        if($storageType === 'local') {
-            $this->uploader = new LocalUploader();
-        }
-        else if($storageType === 'cloudinary') {
-            $this->uploader = new CloudinaryUploader();
-        }
-        else {
-            throw new Exception("Unsupported storage type: " . strtoupper($storageType));
-        }
+    public function __construct(private CloudinaryUploader $cloudinaryUploader) {
     }
 
     public function upload(
-        UploadedFile $file, 
+        UploadedFile $profilePictureFile, 
         Model $owner, 
         string $mediaType, 
         string $uploadFolder, 
         string $thumbnailUploadFolder
     ): Media {
-        $mediaStorageType = config('filesystems.media_storage_type'); // local/cloudinary
-
         // Stored in PHP's temporary upload directory, which is automatically cleaned up at the end of the request.
-        $imagePath = $file->getRealPath();
+        $imagePath = $profilePictureFile->getRealPath();
 
         // Create new Intervention Image instance
         $manager = ImageManager::usingDriver(Driver::class);
@@ -52,34 +36,26 @@ class MediaService {
         $thumbnailImage->cover(225, 225, Alignment::CENTER);
 
         // Save the original image copy to temp folder
-        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $file->getClientOriginalExtension();
+        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
         $originalImageCopy->save($originalImagePath);
 
         // Save the thumbnail image to temp folder
-        $thumbnailImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('thumb_') . '.' . $file->getClientOriginalExtension();
+        $thumbnailImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('thumb_') . '.' . $profilePictureFile->getClientOriginalExtension();
         $thumbnailImage->save($thumbnailImagePath);
 
         // Upload the original file and thumbnail to the storage
-        $originalFilePathAfterUpload = $this->uploader->upload($originalImagePath, $uploadFolder);
-        $thumbnailFilePathAfterUpload = $this->uploader->upload($thumbnailImagePath, $thumbnailUploadFolder);
+        $originalFilePathAfterUpload = $this->cloudinaryUploader->upload($originalImagePath, $uploadFolder);
+        $thumbnailFilePathAfterUpload = $this->cloudinaryUploader->upload($thumbnailImagePath, $thumbnailUploadFolder);
 
         // Save the media record in the database
         $media = Media::create([
             'fk_model_id' => $owner->id,
             'model_type' => get_class($owner),
             'type' => $mediaType,
-            'cloudinary_original_file_public_id' => $mediaStorageType === 'cloudinary' 
-                ? $originalFilePathAfterUpload['public_id'] 
-                : null,
-            'cloudinary_thumbnail_file_public_id' => $mediaStorageType === 'cloudinary' 
-                ? $thumbnailFilePathAfterUpload['public_id'] 
-                : null,
-            'original_path' => $mediaStorageType === 'local' 
-                ? $originalFilePathAfterUpload['path'] 
-                : null,
-            'thumbnail_path' => $mediaStorageType === 'local' 
-                ? $thumbnailFilePathAfterUpload['path'] 
-                : null,
+            'cloudinary_original_file_public_id' => $originalFilePathAfterUpload['public_id'],
+            'cloudinary_thumbnail_file_public_id' => $thumbnailFilePathAfterUpload['public_id'],
+            'cloudinary_original_secure_url' => $originalFilePathAfterUpload['secure_url'],
+            'cloudinary_thumbnail_secure_url' => $thumbnailFilePathAfterUpload['secure_url'],
         ]);
 
         // Delete both temp files after upload
@@ -89,13 +65,12 @@ class MediaService {
     }
 
     public function uploadWithoutThumbnail(
-        UploadedFile $file, 
+        UploadedFile $profilePictureFile, 
         Model $owner, 
         string $mediaType, 
         string $uploadFolder
     ): Media {
-        $mediaStorageType = config('filesystems.media_storage_type'); // local/cloudinary
-        $imagePath = $file->getRealPath();
+        $imagePath = $profilePictureFile->getRealPath();
 
         // Create new Intervention Image instance
         $manager = ImageManager::usingDriver(Driver::class);
@@ -105,25 +80,21 @@ class MediaService {
         $originalImageCopy->cover(720, 720, Alignment::CENTER);
 
         // Save the original image copy to temp folder
-        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $file->getClientOriginalExtension();
+        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
         $originalImageCopy->save($originalImagePath);
 
         // Upload the original file to the storage
-        $originalFilePathAfterUpload = $this->uploader->upload($originalImagePath, $uploadFolder);
+        $originalFilePathAfterUpload = $this->cloudinaryUploader->upload($originalImagePath, $uploadFolder);
 
         // Save the media record in the database
         $media = Media::create([
             'fk_model_id' => $owner->id,
             'model_type' => get_class($owner),
             'type' => $mediaType,
-            'cloudinary_original_file_public_id' => $mediaStorageType === 'cloudinary' 
-                ? $originalFilePathAfterUpload['public_id'] 
-                : null,
+            'cloudinary_original_file_public_id' => $originalFilePathAfterUpload['public_id'],
             'cloudinary_thumbnail_file_public_id' => null,
-            'original_path' => $mediaStorageType === 'local' 
-                ? $originalFilePathAfterUpload['path'] 
-                : null,
-            'thumbnail_path' => null,
+            'cloudinary_original_secure_url' => $originalFilePathAfterUpload['secure_url'],
+            'cloudinary_thumbnail_secure_url' => null,
         ]);
 
         File::delete($originalImagePath);
@@ -132,18 +103,12 @@ class MediaService {
     }
 
     public function delete(Media $media): bool {
-        $mediaInfo = [
-            'file_path' => $media->original_path,
-            'public_id' => $media->cloudinary_original_file_public_id
-        ];
+        $originalImagePublicId = $media->cloudinary_original_file_public_id;
+        $thumbnailImagePublicId = $media->cloudinary_thumbnail_file_public_id;
 
-        // Delete the original file from the storage
-        $originalFileDeleted = $this->uploader->delete($mediaInfo);
-
-        // Delete the thumbnail file from the storage
-        $mediaInfo['file_path'] = $media->thumbnail_path;
-        $mediaInfo['public_id'] = $media->cloudinary_thumbnail_file_public_id;
-        $thumbnailFileDeleted = $this->uploader->delete($mediaInfo);
+        // Delete the original file and the thumbnail file from the storage
+        $originalFileDeleted = $this->cloudinaryUploader->delete($originalImagePublicId);
+        $thumbnailFileDeleted = $this->cloudinaryUploader->delete($thumbnailImagePublicId);
 
         // Delete record from DB
         if($originalFileDeleted && $thumbnailFileDeleted) {
@@ -155,13 +120,10 @@ class MediaService {
     }
 
     public function deleteWithoutThumbnail(Media $media): bool {
-        $mediaInfo = [
-            'file_path' => $media->original_path,
-            'public_id' => $media->cloudinary_original_file_public_id
-        ];
+        $originalImagePublicId = $media->cloudinary_original_file_public_id;
 
         // Delete the original file from the storage
-        $originalFileDeleted = $this->uploader->delete($mediaInfo);
+        $originalFileDeleted = $this->cloudinaryUploader->delete($originalImagePublicId);
 
         // Delete record from DB
         if($originalFileDeleted) {

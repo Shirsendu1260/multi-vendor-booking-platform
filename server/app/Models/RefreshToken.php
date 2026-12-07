@@ -94,4 +94,23 @@ class RefreshToken extends Model
 
         return $updated;
     }
+
+    public static function revokeAllActiveSessions(int $userId): bool {
+        $activeSessionRecords = self::where('fk_user_id', $userId)
+            ->where('expires_at', '>', now())
+            ->where('revoked_at', null)
+            ->get();
+
+        if($activeSessionRecords->isEmpty()) {
+            return false;
+        }
+
+        // Revoke each active refresh token by setting the revoked_at timestamp to now
+        foreach($activeSessionRecords as $record) {
+            $record->revoked_at = now();
+            $record->save();
+        }
+
+        return true;
+    }
 }

@@ -13,9 +13,8 @@ use Illuminate\Database\Eloquent\Model;
     'type',
     'cloudinary_original_file_public_id',
     'cloudinary_thumbnail_file_public_id',
-    'original_path',
-    'thumbnail_path',
-    'storage'
+    'cloudinary_original_secure_url',
+    'cloudinary_thumbnail_secure_url',
 ])]
 class Media extends Model
 {
