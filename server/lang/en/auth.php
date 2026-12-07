@@ -32,8 +32,5 @@ return [
     'logout_success' => 'You have logged out successfully.',
     'tokens_refreshed' => 'Tokens have been refreshed successfully.',
     'active_sessions_fetched' => 'All your active sessions have been retrieved successfully.',
-    'current_password_incorrect' => 'The current password you provided is incorrect. Please try again.',
-    'password_changed_success' => 'Your password has been changed successfully.',
-    'profile_updated_success' => 'Your profile has been updated successfully.',
     'all_sessions_revoke_failed' => 'Failed to revoke all active sessions. Please try again later.',
 ];

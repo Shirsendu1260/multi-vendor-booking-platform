@@ -88,7 +88,7 @@ class ProfileService {
             $user->save();
         }
         else {
-            throw new Exception(__('auth.current_password_incorrect'));
+            throw new Exception(__('profile.current_password_incorrect'));
         }
 
         // Revoke all existing refresh tokens for the user to force re-login with the new password
