@@ -42,20 +42,25 @@ class MediaService {
 
         // Create new Intervention Image instance
         $manager = ImageManager::usingDriver(Driver::class);
+        $originalImageCopy = $manager->decode($imagePath);
         $thumbnailImage = $manager->decode($imagePath);
 
-        // Cover a size of 225x225 and position crop on the left to create a thumbnail
+        // Cover a size of 720x720 and position crop on the center to create the original image copy that will be stored
+        $originalImageCopy->cover(720, 720, Alignment::CENTER);
+
+        // Cover a size of 225x225 and position crop on the center to create a thumbnail
         $thumbnailImage->cover(225, 225, Alignment::CENTER);
 
-        // Generate a unique filename for the thumbnail
-        $thumbnailFilename = uniqid('thumb_') . '.' . $file->getClientOriginalExtension();
+        // Save the original image copy to temp folder
+        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $file->getClientOriginalExtension();
+        $originalImageCopy->save($originalImagePath);
 
         // Save the thumbnail image to temp folder
-        $thumbnailImagePath = config('filesystems.temp_upload_path') . '/' . $thumbnailFilename;
+        $thumbnailImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('thumb_') . '.' . $file->getClientOriginalExtension();
         $thumbnailImage->save($thumbnailImagePath);
 
         // Upload the original file and thumbnail to the storage
-        $originalFilePathAfterUpload = $this->uploader->upload($imagePath, $uploadFolder);
+        $originalFilePathAfterUpload = $this->uploader->upload($originalImagePath, $uploadFolder);
         $thumbnailFilePathAfterUpload = $this->uploader->upload($thumbnailImagePath, $thumbnailUploadFolder);
 
         // Save the media record in the database
@@ -77,9 +82,8 @@ class MediaService {
                 : null,
         ]);
 
-        // Delete the temporary thumbnail file after upload
-        // No File::delete($imagePath) needed as PHP cleans up its own upload temp files automatically.
-        File::delete($thumbnailImagePath);
+        // Delete both temp files after upload
+        File::delete([$originalImagePath, $thumbnailImagePath]);
 
         return $media;
     }
@@ -93,8 +97,19 @@ class MediaService {
         $mediaStorageType = config('filesystems.media_storage_type'); // local/cloudinary
         $imagePath = $file->getRealPath();
 
+        // Create new Intervention Image instance
+        $manager = ImageManager::usingDriver(Driver::class);
+        $originalImageCopy = $manager->decode($imagePath);
+
+        // Cover a size of 720x720 and position crop on the center to create the original image copy that will be stored
+        $originalImageCopy->cover(720, 720, Alignment::CENTER);
+
+        // Save the original image copy to temp folder
+        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $file->getClientOriginalExtension();
+        $originalImageCopy->save($originalImagePath);
+
         // Upload the original file to the storage
-        $originalFilePathAfterUpload = $this->uploader->upload($imagePath, $uploadFolder);
+        $originalFilePathAfterUpload = $this->uploader->upload($originalImagePath, $uploadFolder);
 
         // Save the media record in the database
         $media = Media::create([
@@ -110,6 +125,8 @@ class MediaService {
                 : null,
             'thumbnail_path' => null,
         ]);
+
+        File::delete($originalImagePath);
 
         return $media;
     }
