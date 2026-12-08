@@ -1,0 +1,50 @@
+info:
+  name: register
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{server}}/auth/register"
+  body:
+    type: multipart-form
+    data:
+      - name: name
+        type: text
+        value: Example User
+      - name: email
+        type: text
+        value: example@test.com
+      - name: password
+        type: text
+        value: password123
+      - name: password_confirmation
+        type: text
+        value: password123
+      - name: phone
+        type: text
+        value: "6789012345"
+        disabled: true
+      - name: profile_picture
+        type: file
+        value:
+          - /home/sm/Downloads/example1.jpg
+        contentType: image/jpeg
+        disabled: true
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const accessToken = res.getBody()?.data?.tokens?.access_token;
+        if((accessToken != null) && (accessToken != undefined)) {
+          bru.setEnvVar('access_token', accessToken);  
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

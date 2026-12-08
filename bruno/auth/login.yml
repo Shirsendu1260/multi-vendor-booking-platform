@@ -1,11 +1,18 @@
 info:
-  name: refresh
+  name: login
   type: http
-  seq: 3
+  seq: 2
 
 http:
   method: POST
-  url: "{{server}}/auth/refresh"
+  url: "{{server}}/auth/login"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "test@test.com",
+        "password": "password1234"
+      }
   auth: inherit
 
 runtime:

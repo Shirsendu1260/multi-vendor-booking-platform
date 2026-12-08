@@ -7,9 +7,12 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
 
-#[Fillable(['fk_user_id', 'token_hash', 'expires_at'])]
+#[Fillable(['fk_user_id', 'token_hash', 'ip_address', 'user_agent', 'expires_at', 'created_at'])]
 class RefreshToken extends Model
 {
+    // Lets the model to stop managing timestamps automatically
+    public $timestamps = false;
+
     /**
      * Get the attributes that should be cast.
      *

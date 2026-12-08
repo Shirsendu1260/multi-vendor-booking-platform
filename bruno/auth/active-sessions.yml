@@ -1,19 +1,14 @@
 info:
-  name: logout
+  name: active-sessions
   type: http
-  seq: 4
+  seq: 1
 
 http:
-  method: POST
-  url: "{{server}}/auth/logout"
+  method: GET
+  url: "{{server}}/auth/sessions"
   auth:
     type: bearer
     token: "{{access_token}}"
-
-runtime:
-  scripts:
-    - type: after-response
-      code: bru.setEnvVar('access_token', null);
 
 settings:
   encodeUrl: true

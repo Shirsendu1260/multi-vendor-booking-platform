@@ -36,13 +36,13 @@ class ProfileService {
     public function updateProfile(array $data, ?UploadedFile $profilePictureFile): array {
         $user = User::with('profilePicture')->find(Auth::id());
 
+        // Store the current profile picture before updating it
+        $userProfilePicture = $user->profilePicture;
+        
         // Update user profile data
         $user->name = $data['name'] ?? $user->name;
         $user->email = $data['email'] ?? $user->email;
         $user->phone = $data['phone'] ?? $user->phone;
-
-        // Store the current profile picture before updating it
-        $userProfilePicture = $user->profilePicture;
 
         // Handle profile picture upload if provided
         if($profilePictureFile !== null) {
@@ -83,13 +83,17 @@ class ProfileService {
         $user = User::find(Auth::id());
 
         // Check if the current password matches the user's old password
-        if(Hash::check($currentPassword, $user->password)) {
-            $user->password = Hash::make($newPassword);
-            $user->save();
-        }
-        else {
+        if(!Hash::check($currentPassword, $user->password)) {
             throw new Exception(__('profile.current_password_incorrect'));
         }
+
+        // New password cannot be same as the user's old password
+        if(Hash::check($newPassword, $user->password)) {
+            throw new Exception(__('profile.same_as_current'));
+        }
+
+        $user->password = Hash::make($newPassword);
+        $user->save();
 
         // Revoke all existing refresh tokens for the user to force re-login with the new password
         $this->authService->revokeAllSessions($user);

@@ -32,7 +32,7 @@ class AuthService {
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'phone' => $data['phone'] ?: null,
+            'phone' => $data['phone'] ?? null,
         ]);
 
         // Create tokens
@@ -43,7 +43,7 @@ class AuthService {
         );
 
         $result = [
-            'user' => $user,
+            'user' => $user->refresh(), // Updates $user variable with latest data from DB
             'tokens' => $tokens,
         ];
 

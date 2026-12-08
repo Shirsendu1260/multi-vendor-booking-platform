@@ -35,12 +35,18 @@ class MediaService {
         // Cover a size of 225x225 and position crop on the center to create a thumbnail
         $thumbnailImage->cover(225, 225, Alignment::CENTER);
 
+        // Create the temp directory if not exists
+        $tempDir = config('filesystems.temp_upload_path');
+        if(!is_dir($tempDir)) {
+            mkdir($tempDir, 0755, true);
+        }
+
         // Save the original image copy to temp folder
-        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
+        $originalImagePath = $tempDir . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
         $originalImageCopy->save($originalImagePath);
 
         // Save the thumbnail image to temp folder
-        $thumbnailImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('thumb_') . '.' . $profilePictureFile->getClientOriginalExtension();
+        $thumbnailImagePath = $tempDir . '/' . uniqid('thumb_') . '.' . $profilePictureFile->getClientOriginalExtension();
         $thumbnailImage->save($thumbnailImagePath);
 
         // Upload the original file and thumbnail to the storage
@@ -79,8 +85,14 @@ class MediaService {
         // Cover a size of 720x720 and position crop on the center to create the original image copy that will be stored
         $originalImageCopy->cover(720, 720, Alignment::CENTER);
 
+        // Create the temp directory if not exists
+        $tempDir = config('filesystems.temp_upload_path');
+        if(!is_dir($tempDir)) {
+            mkdir($tempDir, 0755, true);
+        }
+
         // Save the original image copy to temp folder
-        $originalImagePath = config('filesystems.temp_upload_path') . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
+        $originalImagePath = $tempDir . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
         $originalImageCopy->save($originalImagePath);
 
         // Upload the original file to the storage

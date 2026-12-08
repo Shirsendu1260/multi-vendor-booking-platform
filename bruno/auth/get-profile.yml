@@ -1,15 +1,11 @@
 info:
-  name: revoke-session
+  name: get-profile
   type: http
   seq: 6
 
 http:
-  method: DELETE
-  url: "{{server}}/auth/sessions/:uuid"
-  params:
-    - name: uuid
-      value: ""
-      type: path
+  method: GET
+  url: "{{server}}/auth/profile"
   auth:
     type: bearer
     token: "{{access_token}}"

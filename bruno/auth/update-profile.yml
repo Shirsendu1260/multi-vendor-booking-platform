@@ -1,0 +1,35 @@
+info:
+  name: update-profile
+  type: http
+  seq: 8
+
+http:
+  method: PUT
+  url: "{{server}}/auth/profile"
+  body:
+    type: multipart-form
+    data:
+      - name: name
+        type: text
+        value: TEST USER
+      - name: email
+        type: text
+        value: testuser@test.com
+      - name: phone
+        type: text
+        value: "1122334455"
+      - name: profile_picture
+        type: file
+        value:
+          - /home/sm/Downloads/example3.jpg
+        contentType: image/jpeg
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
