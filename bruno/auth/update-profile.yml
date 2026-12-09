@@ -4,7 +4,7 @@ info:
   seq: 8
 
 http:
-  method: PUT
+  method: POST
   url: "{{server}}/auth/profile"
   body:
     type: multipart-form
@@ -21,8 +21,11 @@ http:
       - name: profile_picture
         type: file
         value:
-          - /home/sm/Downloads/example3.jpg
+          - /home/sm/Downloads/example4.jpg
         contentType: image/jpeg
+      - name: _method
+        type: text
+        value: PUT
   auth:
     type: bearer
     token: "{{access_token}}"

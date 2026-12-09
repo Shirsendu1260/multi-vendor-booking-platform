@@ -35,6 +35,7 @@ class ProfileService {
 
     public function updateProfile(array $data, ?UploadedFile $profilePictureFile): array {
         $user = User::with('profilePicture')->find(Auth::id());
+        // dd($data, $profilePictureFile);
 
         // Store the current profile picture before updating it
         $userOldProfilePicture = $user->profilePicture;
