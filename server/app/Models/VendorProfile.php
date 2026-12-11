@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\VendorProfileApprovalStatusEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -19,8 +20,9 @@ class VendorProfile extends Model
     protected function casts(): array
     {
         return [
-            'is_approved' => 'boolean',
-            'approved_at' => 'datetime',
+            // 'is_approved' => 'boolean',
+            'approval_status' => VendorProfileApprovalStatusEnum::class,
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -31,8 +33,8 @@ class VendorProfile extends Model
         return $this->belongsTo(User::class, 'fk_vendor_id');
     }
 
-    public function approvedAdmin() {
-        return $this->belongsTo(User::class, 'approved_by');
+    public function reviewedAdmin() {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     public function services() {

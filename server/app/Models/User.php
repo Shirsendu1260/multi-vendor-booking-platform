@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\MediaTypeEnum;
 use App\UserRoleEnum;
+use App\VendorProfileApprovalStatusEnum;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -64,8 +65,14 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
 
     public function approvedVendorProfiles() {
         // This admin user has approved many vendor profiles, so we use hasMany. 
-        // The foreign key in the vendor_profiles table that points to this admin user is approved_by.
-        return $this->hasMany(VendorProfile::class, 'approved_by');
+        // The foreign key in the vendor_profiles table that points to this admin user is 'reviewed_by'.
+        return $this->hasMany(VendorProfile::class, 'reviewed_by')
+            ->where('vendor_profiles.approval_status', VendorProfileApprovalStatusEnum::APPROVED->value);
+    }
+
+    public function rejectedVendorProfiles() {
+        return $this->hasMany(VendorProfile::class, 'reviewed_by')
+            ->where('vendor_profiles.approval_status', VendorProfileApprovalStatusEnum::REJECTED->value);
     }
 
     public function bookings() {
