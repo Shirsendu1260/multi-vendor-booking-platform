@@ -25,7 +25,7 @@ return new class extends Migration
                 ->default(VendorProfileApprovalStatusEnum::PENDING->value)
                 ->comment('pending, approved, rejected')
                 ->after('business_name');
-            $table->string('review_reason', 500)->nullable()->after('reviewed_at');
+            $table->string('review_reason', 500)->nullable()->after('approval_status');
         });
     }
 
