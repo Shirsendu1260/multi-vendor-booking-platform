@@ -114,9 +114,5 @@ return [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
-
-    // Custom mail related config
-    'otp_expiry_minutes' => (int) env('OTP_EXPIRY_MINUTES', 10),
-    'mail_retry_times' => (int) env('MAIL_RETRY_TIMES', 3),
-    'seconds_between_retries' => array_map('intval', explode(',', env('SECONDS_BETWEEN_RETRIES', '10,20,30'))) // array of integers
+        
 ];

@@ -32,8 +32,8 @@ class SendPasswordResetOtpMailJob implements ShouldQueue
         public string $userName, 
         public int $expiryMinutes
     ) {
-        $this->tries = config('mail.mail_retry_times');
-        $this->backoff = config('mail.seconds_between_retries');
+        $this->tries = config('otp.mail_retry_times');
+        $this->backoff = config('otp.seconds_between_retries');
     }
 
     /**
