@@ -17,6 +17,7 @@ return [
     'password' => 'The provided password is incorrect.',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
     'user_email_already_exists' => 'A user with this email already exists.',
+    'user_email_does_not_exist' => 'A user with this email does not exist in our system.',
     'invalid_credentials' => 'Invalid credentials provided.',
     'refresh_token_required' => 'A refresh token is required to obtain a new access token.',
     'tokens_required' => 'Access and refresh tokens are missing.',

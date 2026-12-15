@@ -99,6 +99,10 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
         return self::where('email', $email)->exists();
     }
 
+    public static function findByEmail(string $email): ?User {
+        return self::where('email', $email)->first();
+    }
+
     public static function updateUserData(array $data, int $userId): User|null {
         $user = self::with('profilePicture')->find($userId);
         if(!$user) return null;

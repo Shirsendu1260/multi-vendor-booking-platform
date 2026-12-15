@@ -21,7 +21,12 @@ Route::prefix('v1')->group(function() {
             Route::post('/register', [AuthController::class, 'register'])->name('auth.register');
             Route::post('/refresh', [AuthController::class, 'refresh'])->name('auth.refresh');
         });
-        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('auth.login');
+
+        Route::middleware('throttle:5,1')->group(function() {
+            Route::post('/login', [AuthController::class, 'login'])->name('auth.login');
+            Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('auth.forgotPassword');
+            Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('auth.resetPassword');
+        });
 
         // Authenticated routes
         Route::middleware(['auth:api', 'throttle:30,1'])->group(function() {

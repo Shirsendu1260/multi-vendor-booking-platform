@@ -8,9 +8,10 @@ erDiagram
     SLOTS ||--o| BOOKINGS : "booked as"
     USERS ||--o{ BOOKINGS : "makes"
     BOOKINGS ||--o| PAYMENTS : "paid via"
-    USERS ||--o{ VENDOR_PROFILES : "approved by (admin)"
+    USERS ||--o{ VENDOR_PROFILES : "reviewed by (admin)"
     USERS ||--o{ REFRESH_TOKENS : "has"
     USERS ||--o{ MEDIA : "owns (polymorphic)"
+    USERS ||--o{ OTPS : "requests"
 
     USERS {
         bigint id PK
@@ -27,9 +28,10 @@ erDiagram
         bigint id PK
         bigint fk_vendor_id FK
         string business_name
-        boolean is_approved
-        bigint approved_by FK
-        timestamp approved_at
+        string approval_status "pending, approved, rejected"
+        bigint reviewed_by FK
+        timestamp reviewed_at
+        string review_reason "nullable, used on reject"
         timestamp deleted_at
     }
 
@@ -95,6 +97,16 @@ erDiagram
         string cloudinary_original_secure_url
         string cloudinary_thumbnail_secure_url
     }
+
+    OTPS {
+        bigint id PK
+        bigint fk_user_id FK
+        string otp_hash "sha256, not bcrypt"
+        string purpose "e.g. password_reset"
+        tinyint attempts "unsigned, default 0"
+        boolean is_consumed
+        timestamp expires_at
+    }
 ```
 
 ## How to read this
@@ -106,15 +118,16 @@ erDiagram
 
 ## Relationship summary
 
-- **users → vendor_profiles**: one-to-one. Only users with `role = vendor` have a row here.
+- **users → vendor_profiles**: one-to-one. Only users with `role = vendor` have a row here. `approval_status` tracks pending/approved/rejected as an explicit state.
 - **vendor_profiles → services**: one-to-many. One vendor can list many venues/services.
 - **services → slots**: one-to-many. One listing has many bookable time slots.
 - **slots → bookings**: one-to-one. Enforced by a unique constraint on `slot_id`, this is the database-level safety net against double-booking.
 - **users → bookings**: one-to-many. A customer can have many bookings.
 - **bookings → payments**: one-to-one. Each booking has exactly one payment record.
-- **users → vendor_profiles (approved_by)**: a second relationship from `users`, representing which admin approved a given vendor.
+- **users → vendor_profiles (reviewed_by)**: a second relationship from `users`, representing which admin reviewed (approved or rejected) a given vendor profile.
 - **users → refresh_tokens**: one-to-many. Each login issues a new refresh token row; a user can have several active sessions (e.g. logged in on phone and laptop at once).
 - **users → media (polymorphic)**: one-to-many, filtered by `type` for single-purpose queries (e.g. `profilePicture()` fetches only the row where `type = profile_picture`).
+- **users → otps**: one-to-many. A user can have multiple OTP records over time (password reset, future use cases), each scoped by `purpose` and self-expiring.
 
 ## Why this is normalized
 

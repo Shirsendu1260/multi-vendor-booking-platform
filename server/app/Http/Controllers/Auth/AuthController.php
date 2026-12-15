@@ -3,14 +3,20 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Resources\UserResource;
+use App\Jobs\Mail\SendPasswordResetOtpMailJob;
 use App\Libraries\ApiResponse;
 use App\Libraries\TokenHelper;
 use App\MediaTypeEnum;
+use App\Models\User;
+use App\OtpPurposeEnum;
 use App\Services\Auth\AuthService;
 use App\Services\Media\MediaService;
+use App\Services\Otp\OtpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -18,7 +24,8 @@ class AuthController extends Controller
 {
     public function __construct(
         private AuthService $authService,
-        private MediaService $mediaService
+        private MediaService $mediaService,
+        private OtpService $otpService
     ) {
         
     }
@@ -109,5 +116,40 @@ class AuthController extends Controller
         $user = Auth::user();
         $this->authService->revokeSession($user, $uuid);
         return ApiResponse::success(null, __('auth.session_revoke_success'), 200);
+    }
+
+    public function forgotPassword(ForgotPasswordRequest $request) {
+        $data = $request->validated();
+        $otp = $this->otpService->requestOtp($data['email'], OtpPurposeEnum::PASSWORD_RESET->value);
+
+        // At this point, email is valid and belongs to our system, so get user data
+        $user = User::findByEmail($data['email']);
+
+        // Dispatch the mail with the otp
+        SendPasswordResetOtpMailJob::dispatch(
+            $user->email,
+            $otp,
+            $user->name,
+            config('otp.otp_expiry_minutes')
+        );
+
+        return ApiResponse::success(
+            null, 
+            __('otp.otp_generated_with_expiry', ['x' => config('otp.otp_expiry_minutes')]),
+            200
+        );
+    }
+
+    public function resetPassword(ResetPasswordRequest $request) {
+        $data = $request->validated();
+
+        // verifyOtp() always returns true, or throws
+        $this->otpService->verifyOtp($data['email'], OtpPurposeEnum::PASSWORD_RESET->value, $data['otp']);
+
+        // Otp valid, now get user data and reset the password
+        $user = User::findByEmail($data['email']);
+        $this->authService->resetPassword($user, $data['new_password']);
+
+        return ApiResponse::success(null, __('otp.verified'), 200);
     }
 }

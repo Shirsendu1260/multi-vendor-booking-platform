@@ -8,4 +8,5 @@ return [
         explode(',', env('SECONDS_BETWEEN_RETRIES', '10,20,30')
     )), // array of integers
     'max_otp_guess_attempts' => (int) env('MAX_OTP_GUESS_ATTEMPTS', 3),
+    'request_otp_cooldown_time_in_seconds' => (int) env('REQUEST_OTP_COOLDOWN_TIME_IN_SECONDS', 60),
 ];

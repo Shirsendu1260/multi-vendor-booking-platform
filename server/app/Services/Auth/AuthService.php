@@ -190,4 +190,17 @@ class AuthService {
             throw new Exception(__('auth.all_sessions_revoke_failed'));
         }
     }
+
+    public function resetPassword(User $user, string $newPassword): void {
+        // New password cannot be same as the user's old password
+        if(Hash::check($newPassword, $user->password)) {
+            throw new Exception(__('profile.same_as_current'));
+        }
+
+        $user->password = Hash::make($newPassword);
+        $user->save();
+
+        // Revoke all existing refresh tokens for the user to force re-login with the new password
+        $this->revokeAllSessions($user);
+    }
 }
