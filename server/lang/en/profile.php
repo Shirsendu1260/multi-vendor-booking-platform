@@ -7,4 +7,5 @@ return [
     'profile_updated_success' => 'Your profile has been updated successfully.',
     'same_as_current' => 'The new password must be different from your current password.',
     'update_failed' => 'Failed to update your profile. Please try again.',
+    'email_already_verified' => 'Your email address has already been verified.',
 ];

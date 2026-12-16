@@ -34,6 +34,11 @@ Route::prefix('v1')->group(function() {
                 Route::get('/', [ProfileController::class, 'getProfile'])->name('auth.profile.getProfile');
                 Route::put('/', [ProfileController::class, 'updateProfile'])->name('auth.profile.updateProfile');
                 Route::put('/password', [ProfileController::class, 'changePassword'])->name('auth.profile.changePassword');
+
+                Route::prefix('verify-email')->group(function() {
+                    Route::post('/request', [ProfileController::class, 'verifyEmailRequest'])->name('auth.verifyEmailRequest');
+                    Route::post('/confirm', [ProfileController::class, 'verifyEmailConfirm'])->name('auth.verifyEmailConfirm');
+                });
             });
 
             Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');

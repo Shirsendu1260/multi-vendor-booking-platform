@@ -107,6 +107,10 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
         $user = self::with('profilePicture')->find($userId);
         if(!$user) return null;
 
+        if(isset($data['email']) && $data['email'] !== $user->email) {
+            $user->email_verified_at = null;
+        }
+
         $user->name = $data['name'] ?? $user->name;
         $user->email = $data['email'] ?? $user->email;
         $user->phone = $data['phone'] ?? $user->phone;
