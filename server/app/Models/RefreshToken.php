@@ -104,10 +104,6 @@ class RefreshToken extends Model
             ->where('revoked_at', null)
             ->get();
 
-        if($activeSessionRecords->isEmpty()) {
-            return false;
-        }
-
         // Revoke each active refresh token by setting the revoked_at timestamp to now
         foreach($activeSessionRecords as $record) {
             $record->revoked_at = now();

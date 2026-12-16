@@ -17,6 +17,7 @@ use App\OtpPurposeEnum;
 use App\Services\Auth\AuthService;
 use App\Services\Media\MediaService;
 use App\Services\Otp\OtpService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -124,6 +125,9 @@ class AuthController extends Controller
 
         // At this point, email is valid and belongs to our system, so get user data
         $user = User::findByEmail($data['email']);
+        if(!$user) {
+            throw new ModelNotFoundException(__('auth.user_email_does_not_exist'));
+        }
 
         // Dispatch the mail with the otp
         SendPasswordResetOtpMailJob::dispatch(
@@ -148,8 +152,11 @@ class AuthController extends Controller
 
         // Otp valid, now get user data and reset the password
         $user = User::findByEmail($data['email']);
+        if(!$user) {
+            throw new ModelNotFoundException(__('auth.user_email_does_not_exist'));
+        }
         $this->authService->resetPassword($user, $data['new_password']);
 
-        return ApiResponse::success(null, __('otp.verified'), 200);
+        return ApiResponse::success(null, __('otp.otp_verified_and_password_reset_success'), 200);
     }
 }
