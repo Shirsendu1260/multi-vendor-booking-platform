@@ -1,0 +1,24 @@
+info:
+  name: verify-email-confirm
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{server}}/auth/profile/verify-email/confirm"
+  body:
+    type: json
+    data: |-
+      {
+        "otp": "791423"
+      }
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
