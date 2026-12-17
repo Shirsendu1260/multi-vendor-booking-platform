@@ -25,7 +25,7 @@ return new class extends Migration
             // $table->enum('role', array_column(UserRoleEnum::cases(), 'value'))
             $table->string('role', 30)
                 ->default(UserRoleEnum::CUSTOMER->value)
-                ->comment('customer, vendor, admin, view_only_admin');
+                ->comment('customer, vendor, admin, staff_admin');
             $table->rememberToken();
             $table->timestamps();
             $table->softDeletes(); // adds nullable deleted_at column
