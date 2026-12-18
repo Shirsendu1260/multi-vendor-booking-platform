@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\ChangePasswordRequest;
 use App\Http\Requests\Profile\EmailVerifyConfirmRequest;
-use App\Http\Requests\Profile\EmailVerifyRequestRequest;
 use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Jobs\Mail\SendEmailVerifyOtpMailJob;
 use App\Libraries\ApiResponse;
