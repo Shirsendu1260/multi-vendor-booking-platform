@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\ListingCategoryEnum;
+use App\ServiceCategoryEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -20,7 +20,7 @@ class Service extends Model
     protected function casts(): array
     {
         return [
-            'category' => ListingCategoryEnum::class,
+            'category' => ServiceCategoryEnum::class,
             'price_per_slot' => 'decimal:2',
             'is_active' => 'boolean',
         ];

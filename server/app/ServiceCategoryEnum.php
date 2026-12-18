@@ -2,7 +2,7 @@
 
 namespace App;
 
-enum ListingCategoryEnum: string
+enum ServiceCategoryEnum: string
 {
     case VENUE = 'venue';
     case PHOTOGRAPHY = 'photography';
