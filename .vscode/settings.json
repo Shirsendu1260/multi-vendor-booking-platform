@@ -1,6 +1,11 @@
+
 {
     "files.exclude": {
         "**/.env": false
+    },
+    "search.exclude": {
+        "**/.env": true,
+        "**/.env.*": true
     },
     "github.copilot.enable": {
         "*": true,

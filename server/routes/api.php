@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\Admin\VendorProfileController as AdminVendorProfileController;
+use App\Http\Controllers\Customer\VendorProfileController as CustomerVendorProfileController;
+use App\Models\VendorProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function() {
@@ -46,6 +49,39 @@ Route::prefix('v1')->group(function() {
             Route::delete('/sessions/{uuid}', [AuthController::class, 'revokeSession'])
                 ->whereUuid('uuid') // checks 'uuid' param matches UUID format, if not then returns 404 automatically
                 ->name('auth.revokeSession');
+
+            // Customer-facing vendor profile routes
+            Route::prefix('vendor-profile')->group(function() {
+                Route::post('/apply', [CustomerVendorProfileController::class, 'apply'])
+                    ->can('apply', VendorProfile::class) // no row exists yet, so this just checks role == customer
+                    ->name('vendorProfile.apply');
+                Route::get('/', [CustomerVendorProfileController::class, 'viewOwn'])
+                    // skipped the policy here, controller just pulls the row for Auth::id(), nothing to authorize
+                    ->name('vendorProfile.viewOwn');
+            });
+
+            // Admin related routes
+            // 'access-admin-api-routes' gate blocks anyone who isn't an admin before they even reach /admin
+            Route::middleware(['can:access-admin-api-routes'])->prefix('admin')->group(function() {
+                Route::get('/', [AdminVendorProfileController::class, 'index'])
+                    ->can('viewAny', VendorProfile::class) // listing everything, no specific row to check against
+                    ->name('admin.vendorProfiles.index');
+                Route::get('/{vendorProfile}', [AdminVendorProfileController::class, 'show'])
+                    ->middleware('can:view,vendorProfile') // {vendorProfile} resolves to the real row, checked against that one, applied 'view' rule
+                    ->name('admin.vendorProfiles.show');
+                Route::put('/{vendorProfile}/approve', [AdminVendorProfileController::class, 'approve'])
+                    ->middleware('can:approve,vendorProfile') // same as above, 'approve' rule this time
+                    ->name('admin.vendorProfiles.approve');
+                Route::put('/{vendorProfile}/reject', [AdminVendorProfileController::class, 'reject'])
+                    ->middleware('can:reject,vendorProfile') // same as above, 'reject' rule this time
+                    ->name('admin.vendorProfiles.reject');
+                Route::delete('/{vendorProfile}', [AdminVendorProfileController::class, 'destroy'])
+                    ->middleware('can:delete,vendorProfile') // same as above, 'delete' rule this time
+                    ->name('admin.vendorProfiles.destroy');
+                Route::put('/{vendorProfile}/restore', [AdminVendorProfileController::class, 'restore'])
+                    ->middleware('can:restore,vendorProfile') // same as above, 'restore' rule this time
+                    ->name('admin.vendorProfiles.restore');
+            });
         });
     });
 });
