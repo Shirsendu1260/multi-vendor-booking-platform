@@ -14,8 +14,8 @@ This is the same problem Airbnb, BookMyShow, and Urban Company solved at differe
 
 **Admin** - split into two types, because not everyone who needs to see the data should be able to act on it.
 
-- **Super Admin** - approves new vendors, resolves disputes (customer says they paid and vendor says they didn't, vendor cancelled last minute, etc), can issue manual refunds, and manages other admin accounts.
-- **View-Only Admin** - can see everything, every vendor, every booking, every transaction, but can't approve, refund, or edit any of it. This is for someone who needs visibility (support staff, an auditor) without the power to touch money or vendor status.
+- **Super Admin** - can approve or reject vendors like Staff Admin, can also delete or restore vendor profiles, resolves disputes (customer says they paid and vendor says they didn't, vendor cancelled last minute, etc), can issue manual refunds, and manages other admin accounts.
+- **Staff Admin** - can see everything, every vendor, every booking, every transaction, and has one specific write permission: approving or rejecting vendor applications. It cannot delete or restore vendor profiles, issue refunds, or change other admin accounts. This is for support staff who need visibility and can help with vendor applications without having access to money or destructive actions.
 
 ## The hard parts worth solving
 

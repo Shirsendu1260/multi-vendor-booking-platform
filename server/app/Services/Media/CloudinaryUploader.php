@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use Cloudinary\Api\Upload\UploadApi;
 use Exception;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class CloudinaryUploader {
     private array $cloudinaryConfig;
@@ -40,13 +41,25 @@ class CloudinaryUploader {
         try {
             $uploadResult = $this->uploadApi->upload($localFilePath, $cloudinaryUploadOptions);
             $uploadResult = json_decode(json_encode($uploadResult), true); // Convert to associative array
-            Log::info('UPLOAD SUCCESSFUL ON CLOUDINARY.', ['result' => $uploadResult]);
+            // Log only the public id, not the whole API response. The full response
+            // contains URLs and metadata that we do not need in our log files.
+            $publicId = null;
+            if(isset($uploadResult['public_id'])) {
+                $publicId = $uploadResult['public_id'];
+            }
+            Log::info('UPLOAD SUCCESSFUL ON CLOUDINARY.', ['public_id' => $publicId]);
+
             return $uploadResult;
         }
-        catch (Exception $e) {
-            $message = app()->environment('local') ? $e->getMessage() : 'UPLOAD FAILED ON CLOUDINARY.';
-            Log::error('UPLOAD FAILED ERROR.', ['message' => $message]);
-            return [];
+        catch(Exception $e) {
+            // The error is useful for debugging, but the caller must not receive an
+            // empty array and then try to read ['public_id'] from it. Throw instead,
+            // so MediaService knows the upload failed and can clean up.
+            Log::error('UPLOAD FAILED ON CLOUDINARY.', [
+                'message' => $e->getMessage(),
+            ]);
+
+            throw new RuntimeException(__('media.upload_failed'), 0, $e);
         }
     }
 
@@ -60,12 +73,13 @@ class CloudinaryUploader {
             $deleteResult = $this->uploadApi->destroy($publicId);
             $deleteResult = json_decode(json_encode($deleteResult), true); // Convert to associative array
             Log::info('DELETE SUCCESSFUL ON CLOUDINARY.', [
-                'public_id' => $publicId, 
+                'public_id' => $publicId,
                 'result' => $deleteResult
             ]);
+
             return true;
-        }
-        catch (Exception $e) {
+        } 
+        catch(Exception $e) {
             $message = app()->environment('local') ? $e->getMessage() : 'DELETE FAILED ON CLOUDINARY.';
             Log::error('DELETE FAILED ERROR.', ['message' => $message]);
             return false;

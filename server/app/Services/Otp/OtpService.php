@@ -25,12 +25,12 @@ class OtpService {
             // Lock user row to prevent concurrent OTP requests
             $user = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
 
-            // Example: Two OTP requests (A and B) arrive at the same time for the same user. 
-            // Request A locks the user's database row (using lockForUpdate()) before checking the cooldown. 
-            // Request B has to wait until Request A finishes. 
-            // Request A checks for cooldown, creates an OTP, and saves it to the database. 
-            // Request B then continues and finds the OTP created by Request A. 
-            // If the cooldown hasn't expired, Request B is rejected and gets 429 error. 
+            // Example: Two OTP requests (A and B) arrive at the same time for the same user.
+            // Request A locks the user's database row (using lockForUpdate()) before checking the cooldown.
+            // Request B has to wait until Request A finishes.
+            // Request A checks for cooldown, creates an OTP, and saves it to the database.
+            // Request B then continues and finds the OTP created by Request A.
+            // If the cooldown hasn't expired, Request B is rejected and gets 429 error.
             // This prevents users from requesting multiple OTPs at the same time.
 
             // Email exists, get the latest unconsumed OTP for this user and purpose
@@ -44,12 +44,12 @@ class OtpService {
                 if(now()->lt($latestOtpCooldownExpiresAt)) {
                     $remainingSeconds = (int) ceil(now()->diffInSeconds($latestOtpCooldownExpiresAt));
                     throw new TooManyRequestsHttpException(
-                        $remainingSeconds, 
+                        $remainingSeconds,
                         __('otp.wait_before_requesting_otp', ['x' => $remainingSeconds])
                     );
                 }
             }
-            
+
             // No existing OTP, now generate a secure random integer between 0 and 999999
             $otp = random_int(0, 999999);
 
@@ -96,7 +96,7 @@ class OtpService {
             // Check if it exists
             if(!$latestIssuedOtp) {
                 throw ValidationException::withMessages([
-                    'otp' => __('otp.invalid')
+                    'otp' => __('otp.invalid'),
                 ]);
             }
 
@@ -122,6 +122,18 @@ class OtpService {
                 // Wrong guess, mark this attempt
                 $latestIssuedOtp->increment('attempts');
 
+                // If this was the last allowed guess, consume the OTP right away.
+                // Otherwise the code would still be unconsumed after the limit was
+                // reached and one extra request would be needed to finally lock it.
+                if($latestIssuedOtp->attempts >= config('otp.max_otp_guess_attempts')) {
+                    $latestIssuedOtp->is_consumed = true;
+                    $latestIssuedOtp->save();
+
+                    DB::commit();
+
+                    throw new AccessDeniedHttpException(__('otp.max_verification_attempts_reached')); // 403
+                }
+
                 // Commit so the failed attempt isn't rolled back
                 DB::commit();
 
@@ -137,7 +149,7 @@ class OtpService {
             DB::commit();
 
             return true;
-        }
+        } 
         catch(Throwable $e) {
             // Check whether a database transaction is still active (uncommited)
             // If active, roll it back to undo uncommitted database changes

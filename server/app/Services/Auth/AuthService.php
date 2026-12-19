@@ -37,7 +37,7 @@ class AuthService {
 
         // Create tokens
         $tokens = TokenHelper::createTokens(
-            $user, 
+            $user,
             $data['ip_address'] ?: '',
             $data['user_agent'] ?: ''
         );
@@ -63,7 +63,7 @@ class AuthService {
         // Get the authenticated user and issue new pair of tokens (access + refresh)
         $user = Auth::user();
         $tokens = TokenHelper::createTokens(
-            $user, 
+            $user,
             $credentials['ip_address'] ?: '',
             $credentials['user_agent'] ?: ''
         );
@@ -86,21 +86,41 @@ class AuthService {
         // Validation 1:
         // If it is provided, validate it (the JWT) and get the user associated with it
         // Temporarily extend the allowed token lifespan to match the refresh window (so it isn't rejected as expired),
-        // manually pass in the raw refresh token, and verify its signature and validity to fetch and return the matching 
+        // manually pass in the raw refresh token, and verify its signature and validity to fetch and return the matching
         // User from the database.
         // In simple words, this means "check if the refresh token is valid and not expired, and get the user associated with it."
+        // setTTL() here only tells the JWT package which lifetime to use while checking;
+        // the expiry already inside the token is still what decides whether it is valid.
         $user = Auth::setTTL((int) config('jwt.refresh_ttl'))->setToken($plainRefreshToken)->authenticate();
         if(!$user) {
             throw new AuthenticationException(__('auth.invalid_refresh_token'));
         }
 
+        // A token signed with our secret is not automatically a refresh token.
+        // Access tokens have the same signature, so check the explicit claim too.
+        if(!TokenHelper::hasValidTokenClaims(TokenHelper::TOKEN_TYPE_REFRESH, $user)) {
+            throw new AuthenticationException(__('auth.invalid_refresh_token'));
+        }
+
         // Validation 2:
-        // Validate the refresh token against the refresh_tokens table too, to ensure it is still valid and has not been 
+        // Validate the refresh token against the refresh_tokens table too, to ensure it is still valid and has not been
         // revoked or expired.
         $isRefreshTokenValid = TokenHelper::validateRefreshToken($user->id, $plainRefreshToken);
         if(!$isRefreshTokenValid) {
             throw new AuthenticationException(__('auth.invalid_refresh_token'));
         }
+
+        // Rotate the refresh token: revoke the old database row before giving out
+        // a new one. revokeRefreshToken() is a conditional update, so two simultaneous
+        // refresh requests using the same token cannot both succeed.
+        $isOldTokenRevoked = RefreshToken::revokeRefreshToken($user->id, $plainRefreshToken);
+        if(!$isOldTokenRevoked) {
+            throw new AuthenticationException(__('auth.invalid_refresh_token'));
+        }
+
+        // Also blacklist the old refresh JWT itself. The database row is already
+        // revoked, but this gives us a second barrier if the token is reused.
+        Auth::invalidate(true);
 
         // If the refresh token is absolutely valid, issue new pair of tokens (access + refresh)
         $tokens = TokenHelper::createTokens(
@@ -132,6 +152,12 @@ class AuthService {
             throw new AuthenticationException(__('auth.invalid_refresh_token'));
         }
 
+        // Make sure the cookie really contains a refresh token and that it belongs
+        // to the user's current token version.
+        if(!TokenHelper::hasValidTokenClaims(TokenHelper::TOKEN_TYPE_REFRESH, $user)) {
+            throw new AuthenticationException(__('auth.invalid_refresh_token'));
+        }
+
         // Validation 2:
         // Validate the refresh token against the refresh_tokens table too, to ensure it is still valid
         $isRefreshTokenValid = TokenHelper::validateRefreshToken($user->id, $plainRefreshToken);
@@ -139,7 +165,7 @@ class AuthService {
             throw new AuthenticationException(__('auth.invalid_refresh_token'));
         }
 
-        // If the refresh token is valid, revoke it from the database 
+        // If the refresh token is valid, revoke it from the database
         $isRevoked = RefreshToken::revokeRefreshToken($user->id, $plainRefreshToken);
         if(!$isRevoked) {
             throw new ModelNotFoundException(__('auth.refresh_token_revoke_failed'));
@@ -149,7 +175,7 @@ class AuthService {
         $refreshToken = Auth::getToken();
         if($refreshToken) {
             Auth::invalidate(true);
-        }
+        } 
         else {
             throw new Exception(__('auth.refresh_token_revoke_failed'));
         }
@@ -161,12 +187,17 @@ class AuthService {
             throw new AuthenticationException(__('auth.invalid_access_token'));
         }
 
+        // The route middleware already checked this access token, but logout uses
+        // the raw Bearer token again here, so repeat the check before invalidating it.
+        if(!TokenHelper::hasValidTokenClaims(TokenHelper::TOKEN_TYPE_ACCESS, $user)) {
+            throw new AuthenticationException(__('auth.invalid_access_token'));
+        }
+
         // Now invalidate the access token (the JWT) itself and revoke it, if it is valid
         $accessToken = Auth::getToken();
         if($accessToken) {
             Auth::invalidate(true);
-        }
-        else {
+        } else {
             throw new Exception(__('auth.access_token_revoke_failed'));
         }
     }
@@ -184,23 +215,25 @@ class AuthService {
     }
 
     public function revokeAllSessions(User $user): void {
-        $isAllRefreshTokensRevoked = RefreshToken::revokeAllActiveSessions($user->id);
-
-        if(!$isAllRefreshTokensRevoked) {
-            throw new Exception(__('auth.all_sessions_revoke_failed'));
-        }
+        // Revoke every active refresh token row, then increase token_version.
+        // Old JWTs still have the old version number, so they stop working right away.
+        RefreshToken::revokeAllActiveSessions($user->id);
+        $user->increment('token_version');
     }
 
     public function resetPassword(User $user, string $newPassword): void {
         // New password cannot be same as the user's old password
         if(Hash::check($newPassword, $user->password)) {
-            throw new Exception(__('profile.same_as_current'));
+            throw ValidationException::withMessages([
+                'new_password' => [__('profile.same_as_current')]
+            ]);
         }
 
         $user->password = Hash::make($newPassword);
         $user->save();
 
         // Revoke all existing refresh tokens for the user to force re-login with the new password
+        // token_version is also increased, so old access tokens stop working too.
         $this->revokeAllSessions($user);
     }
 }

@@ -19,6 +19,7 @@ erDiagram
         string name
         string email UK
         string password
+        int token_version "default 0, bumped to revoke old JWTs"
         string phone
         string role
         timestamp deleted_at
@@ -136,3 +137,5 @@ No table stores data that belongs to another table. `bookings.amount` is the one
 ## Note on auth/session storage
 
 This project uses JWT for authentication, not Laravel's default session-based auth. The `refresh_tokens` table tracks active logins (used for refresh-token rotation and logout/revocation).
+
+Access and refresh tokens both carry a `token_version` claim. Why: JWTs cannot be removed from the server, so when a user changes or resets their password, all active `refresh_tokens` rows are revoked and `users.token_version` is increased. Old tokens still have the old version number, so they are rejected immediately.

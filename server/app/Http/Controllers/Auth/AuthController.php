@@ -20,6 +20,10 @@ use App\Services\Otp\OtpService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -27,28 +31,41 @@ class AuthController extends Controller
         private AuthService $authService,
         private MediaService $mediaService,
         private OtpService $otpService
-    ) {
-        
-    }
+    ) {}
 
-    public function register(RegisterRequest $request) {
+    public function register(RegisterRequest $request)
+    {
         $data = $request->validated(); // gives only the validated fields (name, email, password, phone)
         $data['ip_address'] = $request->ip();
         $data['user_agent'] = $request->userAgent();
 
-        $result = $this->authService->register($data);
-        $user = $result['user'];
+        // Creating the user, creating the token rows and saving profile-picture media
+        // should succeed or fail together. If the upload fails, we roll back the
+        // user so they can retry registration with the same email.
+        DB::beginTransaction();
+        try {
+            $result = $this->authService->register($data);
+            $user = $result['user'];
 
-        // For uploading profile picture and thumbnail if provided
-        if($request->hasFile('profile_picture')) {
-            $this->mediaService->upload(
-                $request->file('profile_picture'),
-                $user,
-                MediaTypeEnum::ProfilePicture->value,
-                config('filesystems.profile_picture_path'),
-                config('filesystems.profile_picture_thumbnail_path')
-            );
+            // For uploading profile picture and thumbnail if provided
+            if($request->hasFile('profile_picture')) {
+                $this->mediaService->upload(
+                    $request->file('profile_picture'),
+                    $user,
+                    MediaTypeEnum::ProfilePicture->value,
+                    config('filesystems.profile_picture_path'),
+                    config('filesystems.profile_picture_thumbnail_path')
+                );
+            }
+
+            DB::commit();
+        } 
+        catch(Throwable $e) {
+            DB::rollBack();
+            throw $e;
         }
+
+        $user = $result['user'];
 
         // Shape user data
         $result['user'] = new UserResource($user);
@@ -138,7 +155,7 @@ class AuthController extends Controller
         );
 
         return ApiResponse::success(
-            null, 
+            null,
             __('otp.otp_generated_with_expiry', ['x' => config('otp.otp_expiry_minutes')]),
             200
         );

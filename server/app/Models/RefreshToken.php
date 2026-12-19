@@ -68,8 +68,17 @@ class RefreshToken extends Model
         }
 
         // Revoke the refresh token by setting the revoked_at timestamp to now
-        $refreshTokenRecord->revoked_at = now();
-        $refreshTokenRecord->save();
+        // Use one conditional UPDATE instead of save(). Two refresh requests with
+        // the same token could arrive at the same time: both may find the row, but
+        // only the first UPDATE can change revoked_at from null to a timestamp.
+        // The second one gets 0 affected rows and is rejected as an invalid token.
+        $updated = self::where('id', $refreshTokenRecord->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        if($updated === 0) {
+            return false;
+        }
 
         return true;
     }

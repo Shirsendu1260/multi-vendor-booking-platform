@@ -5,24 +5,28 @@ namespace App\Services\Media;
 use App\Models\Media;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
-use Intervention\Image\ImageManager;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\Alignment;
 use Illuminate\Support\Facades\File;
+use Intervention\Image\Alignment;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
+use RuntimeException;
+use Throwable;
 
 class MediaService {
     public function __construct(private CloudinaryUploader $cloudinaryUploader) {
     }
 
     public function upload(
-        UploadedFile $profilePictureFile, 
-        Model $owner, 
-        string $mediaType, 
-        string $uploadFolder, 
+        UploadedFile $profilePictureFile,
+        Model $owner,
+        string $mediaType,
+        string $uploadFolder,
         string $thumbnailUploadFolder
     ): Media {
         // Stored in PHP's temporary upload directory, which is automatically cleaned up at the end of the request.
+        // We make resized copies in our own temp folder before sending them to Cloudinary.
         $imagePath = $profilePictureFile->getRealPath();
+        $extension = $profilePictureFile->getClientOriginalExtension();
 
         // Create new Intervention Image instance
         $manager = ImageManager::usingDriver(Driver::class);
@@ -35,48 +39,67 @@ class MediaService {
         // Cover a size of 225x225 and position crop on the center to create a thumbnail
         $thumbnailImage->cover(225, 225, Alignment::CENTER);
 
-        // Create the temp directory if not exists
-        $tempDir = config('filesystems.temp_upload_path');
-        if(!is_dir($tempDir)) {
-            mkdir($tempDir, 0755, true);
+        $tempDir = $this->getTempDirectory();
+        $originalImagePath = $tempDir.'/'.uniqid('original_').'.'.$extension;
+        $thumbnailImagePath = $tempDir.'/'.uniqid('thumb_').'.'.$extension;
+
+        // Track Cloudinary public ids separately as soon as each upload succeeds.
+        // That lets the catch block delete whichever remote files were created if a
+        // later step (thumbnail upload or database insert) fails.
+        $originalPublicId = null;
+        $thumbnailPublicId = null;
+
+        try {
+            // Save the original image copy to temp folder
+            $originalImageCopy->save($originalImagePath);
+
+            // Save the thumbnail image to temp folder
+            $thumbnailImage->save($thumbnailImagePath);
+
+            // Upload the original file and thumbnail to the storage
+            $originalUpload = $this->cloudinaryUploader->upload($originalImagePath, $uploadFolder);
+            $originalPublicId = $originalUpload['public_id'];
+
+            $thumbnailUpload = $this->cloudinaryUploader->upload($thumbnailImagePath, $thumbnailUploadFolder);
+            $thumbnailPublicId = $thumbnailUpload['public_id'];
+
+            // Save the media record in the database
+            return Media::create([
+                'fk_model_id' => $owner->id,
+                'model_type' => get_class($owner),
+                'type' => $mediaType,
+                'cloudinary_original_file_public_id' => $originalPublicId,
+                'cloudinary_thumbnail_file_public_id' => $thumbnailPublicId,
+                'cloudinary_original_secure_url' => $originalUpload['secure_url'],
+                'cloudinary_thumbnail_secure_url' => $thumbnailUpload['secure_url'],
+            ]);
         }
+        catch(Throwable $e) {
+            // cleanup of remote files after failure.
+            if($originalPublicId !== null) {
+                $this->cloudinaryUploader->delete($originalPublicId);
+            }
 
-        // Save the original image copy to temp folder
-        $originalImagePath = $tempDir . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
-        $originalImageCopy->save($originalImagePath);
+            if($thumbnailPublicId !== null) {
+                $this->cloudinaryUploader->delete($thumbnailPublicId);
+            }
 
-        // Save the thumbnail image to temp folder
-        $thumbnailImagePath = $tempDir . '/' . uniqid('thumb_') . '.' . $profilePictureFile->getClientOriginalExtension();
-        $thumbnailImage->save($thumbnailImagePath);
-
-        // Upload the original file and thumbnail to the storage
-        $originalFilePathAfterUpload = $this->cloudinaryUploader->upload($originalImagePath, $uploadFolder);
-        $thumbnailFilePathAfterUpload = $this->cloudinaryUploader->upload($thumbnailImagePath, $thumbnailUploadFolder);
-
-        // Save the media record in the database
-        $media = Media::create([
-            'fk_model_id' => $owner->id,
-            'model_type' => get_class($owner),
-            'type' => $mediaType,
-            'cloudinary_original_file_public_id' => $originalFilePathAfterUpload['public_id'],
-            'cloudinary_thumbnail_file_public_id' => $thumbnailFilePathAfterUpload['public_id'],
-            'cloudinary_original_secure_url' => $originalFilePathAfterUpload['secure_url'],
-            'cloudinary_thumbnail_secure_url' => $thumbnailFilePathAfterUpload['secure_url'],
-        ]);
-
-        // Delete both temp files after upload
-        File::delete([$originalImagePath, $thumbnailImagePath]);
-
-        return $media;
+            throw $e;
+        }
+        finally {
+            // Delete both temp files after upload
+            File::delete([$originalImagePath, $thumbnailImagePath]);
+        }
     }
 
     public function uploadWithoutThumbnail(
-        UploadedFile $profilePictureFile, 
-        Model $owner, 
-        string $mediaType, 
+        UploadedFile $profilePictureFile,
+        Model $owner,
+        string $mediaType,
         string $uploadFolder
     ): Media {
         $imagePath = $profilePictureFile->getRealPath();
+        $extension = $profilePictureFile->getClientOriginalExtension();
 
         // Create new Intervention Image instance
         $manager = ImageManager::usingDriver(Driver::class);
@@ -85,44 +108,61 @@ class MediaService {
         // Cover a size of 720x720 and position crop on the center to create the original image copy that will be stored
         $originalImageCopy->cover(720, 720, Alignment::CENTER);
 
-        // Create the temp directory if not exists
-        $tempDir = config('filesystems.temp_upload_path');
-        if(!is_dir($tempDir)) {
-            mkdir($tempDir, 0755, true);
+        $tempDir = $this->getTempDirectory();
+        $originalImagePath = $tempDir.'/'.uniqid('original_').'.'.$extension;
+        $originalPublicId = null;
+
+        try {
+            // Save the original image copy to temp folder
+            $originalImageCopy->save($originalImagePath);
+
+            // Upload the original file to the storage
+            $originalUpload = $this->cloudinaryUploader->upload($originalImagePath, $uploadFolder);
+            $originalPublicId = $originalUpload['public_id'];
+
+            // Save the media record in the database
+            return Media::create([
+                'fk_model_id' => $owner->id,
+                'model_type' => get_class($owner),
+                'type' => $mediaType,
+                'cloudinary_original_file_public_id' => $originalPublicId,
+                'cloudinary_thumbnail_file_public_id' => null,
+                'cloudinary_original_secure_url' => $originalUpload['secure_url'],
+                'cloudinary_thumbnail_secure_url' => null,
+            ]);
         }
+        catch(Throwable $e) {
+            if($originalPublicId !== null) {
+                $this->cloudinaryUploader->delete($originalPublicId);
+            }
 
-        // Save the original image copy to temp folder
-        $originalImagePath = $tempDir . '/' . uniqid('original_') . '.' . $profilePictureFile->getClientOriginalExtension();
-        $originalImageCopy->save($originalImagePath);
-
-        // Upload the original file to the storage
-        $originalFilePathAfterUpload = $this->cloudinaryUploader->upload($originalImagePath, $uploadFolder);
-
-        // Save the media record in the database
-        $media = Media::create([
-            'fk_model_id' => $owner->id,
-            'model_type' => get_class($owner),
-            'type' => $mediaType,
-            'cloudinary_original_file_public_id' => $originalFilePathAfterUpload['public_id'],
-            'cloudinary_thumbnail_file_public_id' => null,
-            'cloudinary_original_secure_url' => $originalFilePathAfterUpload['secure_url'],
-            'cloudinary_thumbnail_secure_url' => null,
-        ]);
-
-        File::delete($originalImagePath);
-
-        return $media;
+            throw $e;
+        } 
+        finally {
+            File::delete($originalImagePath);
+        }
     }
 
     public function delete(Media $media): bool {
-        $originalImagePublicId = $media->cloudinary_original_file_public_id;
-        $thumbnailImagePublicId = $media->cloudinary_thumbnail_file_public_id;
+        $originalPublicId = $media->cloudinary_original_file_public_id;
+        $thumbnailPublicId = $media->cloudinary_thumbnail_file_public_id;
 
+        // Some media (for example, a document with no thumbnail) only has an
+        // original file. Treat a missing file as already deleted instead of
+        // calling Cloudinary with a null id and failing the whole delete.
         // Delete the original file and the thumbnail file from the storage
-        $originalFileDeleted = $this->cloudinaryUploader->delete($originalImagePublicId);
-        $thumbnailFileDeleted = $this->cloudinaryUploader->delete($thumbnailImagePublicId);
+        $originalFileDeleted = true;
+        if($originalPublicId !== null) {
+            $originalFileDeleted = $this->cloudinaryUploader->delete($originalPublicId);
+        }
+
+        $thumbnailFileDeleted = true;
+        if($thumbnailPublicId !== null) {
+            $thumbnailFileDeleted = $this->cloudinaryUploader->delete($thumbnailPublicId);
+        }
 
         // Delete record from DB
+        // Delete the database record only after the remote files are gone.
         if($originalFileDeleted && $thumbnailFileDeleted) {
             return $media->delete();
         }
@@ -131,18 +171,20 @@ class MediaService {
         return false;
     }
 
-    public function deleteWithoutThumbnail(Media $media): bool {
-        $originalImagePublicId = $media->cloudinary_original_file_public_id;
+    private function getTempDirectory(): string {
+        $tempDir = config('filesystems.temp_upload_path');
 
-        // Delete the original file from the storage
-        $originalFileDeleted = $this->cloudinaryUploader->delete($originalImagePublicId);
-
-        // Delete record from DB
-        if($originalFileDeleted) {
-            return $media->delete();
+        // Create the temp directory if not exists
+        if(!is_dir($tempDir)) {
+            // The @ hides a warning if another request creates the folder at the same moment
+            @mkdir($tempDir, 0755, true);
         }
 
-        // Deletion failed
-        return false;
+        // If the folder still does not exist, we cannot save temp files.
+        if(!is_dir($tempDir)) {
+            throw new RuntimeException(__('media.upload_failed'));
+        }
+
+        return $tempDir;
     }
 }

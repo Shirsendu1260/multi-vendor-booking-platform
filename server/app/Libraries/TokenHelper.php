@@ -9,14 +9,38 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class TokenHelper {
+    // Claim names used inside both JWTs. Keeping them as constants avoids typos.
+    public const CLAIM_TOKEN_TYPE = 'token_type';
+    public const CLAIM_TOKEN_VERSION = 'token_version';
+    public const TOKEN_TYPE_ACCESS = 'access';
+    public const TOKEN_TYPE_REFRESH = 'refresh';
+
     public static function createTokens(User $user, string $ipAddress, string $userAgent): array {
         // Create access token
         // Set the TTL (time to live) for the access token based on the configuration
-        $accessToken = Auth::setTTL((int) config('jwt.ttl'))->login($user);
+        $accessTtl = (int) config('jwt.ttl');
+        $refreshTtl = (int) config('jwt.refresh_ttl');
+
+        // Both tokens use the same secret, so we add a token_type claim.
+        // Without it, a refresh token could be used as an access token.
+        // token_version lets us reject old tokens after a password change/reset.
+        $accessClaims = [
+            self::CLAIM_TOKEN_TYPE => self::TOKEN_TYPE_ACCESS,
+            self::CLAIM_TOKEN_VERSION => (int) $user->token_version,
+        ];
+        $accessToken = Auth::setTTL($accessTtl)->claims($accessClaims)->login($user);
 
         // Create refresh JWT token which contains user's ID
-        $refreshToken = Auth::setTTL((int) config('jwt.refresh_ttl'))->login($user);
+        // Refresh tokens live longer and are only returned in an HttpOnly cookie.
+        $refreshClaims = [
+            self::CLAIM_TOKEN_TYPE => self::TOKEN_TYPE_REFRESH,
+            self::CLAIM_TOKEN_VERSION => (int) $user->token_version,
+        ];
+        $refreshToken = Auth::setTTL($refreshTtl)->claims($refreshClaims)->login($user);
         $refreshTokenStr = (string) $refreshToken;
+
+        // Clear the temporary claims and TTL so later tokens in this request do not reuse them.
+        Auth::setTTL($accessTtl)->claims([]);
 
         // Store refresh token in database
         RefreshToken::create([
@@ -24,7 +48,7 @@ class TokenHelper {
             'token_hash' => Hash::make($refreshTokenStr),
             'ip_address' => $ipAddress ?: null, // Returns $ipAddress if truthy, otherwise null
             'user_agent' => $userAgent ?: null,
-            'expires_at' => now()->addMinutes((int) config('jwt.refresh_ttl')),
+            'expires_at' => now()->addMinutes($refreshTtl),
             'created_at' => Carbon::now()
         ]);
 
@@ -32,15 +56,16 @@ class TokenHelper {
             'access_token' => $accessToken,
             'refresh_token' => $refreshTokenStr,
 
-            // 'bearar' is a common type for access tokens in OAuth 2.0, indicating that the token is a bearer token, 
+            // 'bearar' is a common type for access tokens in OAuth 2.0, indicating that the token is a bearer token,
             // which means that whoever possesses the token can use it to access the associated resources.
             'token_type' => 'bearer',
 
-            // Auth::factory()->getTTL() means "get the time to live (TTL) for the token in minutes." 
+            // Auth::factory()->getTTL() means "get the time to live (TTL) for the token in minutes."
             // We multiply by 60 to convert it to seconds, which is a common format for APIs.
-            // It is for the access token, not the refresh token. 
+            // It is for the access token, not the refresh token.
             // The refresh token's expiration is managed separately in the database.
-            'expires_in' => Auth::factory()->getTTL() * 60, // in seconds
+            // We use $accessTtl here because creating the refresh token above changes the factory TTL.
+            'expires_in' => $accessTtl * 60, // in seconds
         ];
     }
 
@@ -51,7 +76,7 @@ class TokenHelper {
         // If no record is found, return false, else true
         return $refreshTokenRecord !== null;
     }
-    
+
     public static function refreshTokenCookie(string $refreshToken) {
         $isLocal = app()->environment('local');
 
@@ -72,9 +97,26 @@ class TokenHelper {
 
             // sameSite: none = allows the cookie to be sent in cross-site requests (required in production)
             // sameSite: lax = suitable for local development when frontend and backend use the same site
-            // 'lax' = sends cookies with same-site requests and cross-site top-level navigations (e.g., 
+            // 'lax' = sends cookies with same-site requests and cross-site top-level navigations (e.g.,
             // clicking a link), but not cross-site fetch/AJAX requests
             $isLocal ? 'lax' : 'none'
         );
+    }
+
+    // Check the token_type and token_version claims added in token
+    public static function hasValidTokenClaims(string $expectedType, User $user): bool {
+        $payload = Auth::getPayload();
+        $tokenType = $payload->get(TokenHelper::CLAIM_TOKEN_TYPE);
+        $tokenVersion = (int) $payload->get(TokenHelper::CLAIM_TOKEN_VERSION);
+
+        if($tokenType !== $expectedType) {
+            return false;
+        }
+
+        if($tokenVersion !== (int) $user->token_version) {
+            return false;
+        }
+
+        return true;
     }
 }

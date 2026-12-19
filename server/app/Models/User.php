@@ -35,21 +35,22 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRoleEnum::class,
+            'token_version' => 'integer',
         ];
     }
 
 
     // JWT methods //
 
-    // This tells JWT "what's the unique ID that represents this user inside the token." $this->getKey() 
-    // is Laravel's built-in way of saying "give me this model's primary key," which for us is just the 
+    // This tells JWT "what's the unique ID that represents this user inside the token." $this->getKey()
+    // is Laravel's built-in way of saying "give me this model's primary key," which for us is just the
     // id column. So the token will carry user's ID inside it.
     public function getJWTIdentifier()
     {
         return $this->getKey();
     }
 
-    // "claims" are extra pieces of information we can optionally stuff into the token besides the ID. 
+    // "claims" are extra pieces of information we can optionally stuff into the token besides the ID.
     // Right now we return an empty array, meaning no extra data.
     public function getJWTCustomClaims()
     {
@@ -64,7 +65,7 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
     }
 
     public function approvedVendorProfiles() {
-        // This admin user has approved many vendor profiles, so we use hasMany. 
+        // This admin user has approved many vendor profiles, so we use hasMany.
         // The foreign key in the vendor_profiles table that points to this admin user is 'reviewed_by'.
         return $this->hasMany(VendorProfile::class, 'reviewed_by')
             ->where('vendor_profiles.approval_status', VendorProfileApprovalStatusEnum::APPROVED->value);
@@ -103,7 +104,7 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
         return self::where('email', $email)->first();
     }
 
-    public static function updateUserData(array $data, int $userId): User|null {
+    public static function updateUserData(array $data, int $userId): ?User {
         $user = self::with('profilePicture')->find($userId);
         if(!$user) return null;
 

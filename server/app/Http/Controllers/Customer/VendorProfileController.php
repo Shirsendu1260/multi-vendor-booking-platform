@@ -8,12 +8,10 @@ use Illuminate\Http\Request;
 
 class VendorProfileController extends Controller
 {
-    public function __construct(private VendorProfileService $vendorProfileService) {
-
-    }
+    public function __construct(private VendorProfileService $vendorProfileService) {}
 
     public function apply(Request $request) {
-
+        
     }
 
     public function viewOwn(Request $request) {
