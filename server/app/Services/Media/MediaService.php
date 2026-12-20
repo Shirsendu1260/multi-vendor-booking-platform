@@ -207,6 +207,19 @@ class MediaService {
         return false;
     }
 
+    public function signedPrivateDownloadUrl(Media $media, string $fileFormat): string {
+        if(!$media->is_private) {
+            throw new RuntimeException(__('media.not_private_media'));
+        }
+
+        if(!$media->cloudinary_original_file_public_id) {
+            throw new RuntimeException(__('media.missing_original_file'));
+        }
+
+        $url = $this->cloudinaryUploader->privateDownloadUrl($media->cloudinary_original_file_public_id, $fileFormat);
+        return $url;
+    }
+
     private function getTempDirectory(): string {
         $tempDir = config('filesystems.temp_upload_path');
 
