@@ -137,9 +137,42 @@ class MediaService {
             }
 
             throw $e;
-        } 
+        }
         finally {
             File::delete($originalImagePath);
+        }
+    }
+
+    public function uploadPrivateDocument(
+        UploadedFile $privateDocumentFile,
+        Model $owner,
+        string $mediaType,
+        string $uploadFolder
+    ): Media {
+        // PHP stores the uploaded file in a temporary directory and automatically deletes it once the request finishes.
+        $filePath = $privateDocumentFile->getRealPath();
+        $originalPublicId = null;
+
+        try {
+            // Upload the original file to the storage
+            $originalUpload = $this->cloudinaryUploader->uploadPrivatePdf($filePath, $uploadFolder);
+            $originalPublicId = $originalUpload['public_id'];
+
+            // Save the media record in the database
+            return Media::create([
+                'fk_model_id' => $owner->id,
+                'model_type' => get_class($owner),
+                'type' => $mediaType,
+                'cloudinary_original_file_public_id' => $originalPublicId,
+                'is_private' => true, // non-public resource
+            ]);
+        } catch (Throwable $e) {
+            // cleanup of remote file after failure
+            if ($originalPublicId !== null) {
+                $this->cloudinaryUploader->delete($originalPublicId, true); // true = denotes non-public resource
+            }
+
+            throw $e;
         }
     }
 
@@ -150,15 +183,18 @@ class MediaService {
         // Some media (for example, a document with no thumbnail) only has an
         // original file. Treat a missing file as already deleted instead of
         // calling Cloudinary with a null id and failing the whole delete.
-        // Delete the original file and the thumbnail file from the storage
+        // Delete the original file from the storage
         $originalFileDeleted = true;
         if($originalPublicId !== null) {
-            $originalFileDeleted = $this->cloudinaryUploader->delete($originalPublicId);
+            $originalFileDeleted = $this->cloudinaryUploader->delete($originalPublicId, $media->is_private);
         }
 
+        // If it is not a private file, then it might be an image and can have a thumbnail too
         $thumbnailFileDeleted = true;
-        if($thumbnailPublicId !== null) {
-            $thumbnailFileDeleted = $this->cloudinaryUploader->delete($thumbnailPublicId);
+        if(!$media->is_private) {
+            if($thumbnailPublicId !== null) {
+                $thumbnailFileDeleted = $this->cloudinaryUploader->delete($thumbnailPublicId);
+            }
         }
 
         // Delete record from DB
