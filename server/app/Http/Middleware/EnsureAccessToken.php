@@ -18,10 +18,16 @@ class EnsureAccessToken
     {
         /** @var \Tymon\JWTAuth\JWTGuard $guard */
         $guard = Auth::guard('api');
+
+        // reads claims from the current request's JWT
         $payload = $guard->payload();
+
+        // resolves the User model this token belongs to
         $user = $guard->user();
 
         // Protected routes only accept access tokens.
+        // Stops someone sending a refresh token as if it were an access token (both are signed with the same secret, 
+        // so without this claim check, a refresh token would otherwise pass as valid).
         if($payload->get(TokenHelper::CLAIM_TOKEN_TYPE) !== TokenHelper::TOKEN_TYPE_ACCESS) {
             throw new AuthenticationException(__('auth.invalid_access_token'));
         }
