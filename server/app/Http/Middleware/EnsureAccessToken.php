@@ -16,6 +16,7 @@ class EnsureAccessToken
     // 2. Check token_version so old tokens stop working after a password change/reset.
     public function handle(Request $request, Closure $next): Response
     {
+        /** @var \Tymon\JWTAuth\JWTGuard $guard */
         $guard = Auth::guard('api');
         $payload = $guard->payload();
         $user = $guard->user();
