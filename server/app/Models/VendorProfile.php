@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\MediaTypeEnum;
 use App\VendorProfileApprovalStatusEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -39,5 +40,10 @@ class VendorProfile extends Model
 
     public function services() {
         return $this->hasMany(Service::class, 'fk_vendor_profile_id');
+    }
+
+    public function governmentIdDocument() {
+        return $this->morphOne(Media::class, 'model', 'model_type', 'fk_model_id')
+            ->where('media.type', MediaTypeEnum::GovernmentIdDocument->value);
     }
 }

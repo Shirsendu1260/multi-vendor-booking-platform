@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
     'fk_model_id',
     'model_type',
     'type',
+    'is_private',
     'cloudinary_original_file_public_id',
     'cloudinary_thumbnail_file_public_id',
     'cloudinary_original_secure_url',
@@ -26,6 +27,7 @@ class Media extends Model
     protected function casts(): array {
         return [
             'type' => MediaTypeEnum::class,
+            'is_private' => 'boolean',
             'storage' => MediaStorageTypeEnum::class
         ];
     }
