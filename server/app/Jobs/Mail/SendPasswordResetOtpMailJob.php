@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 // ShouldQueue: The interface marking this class as queueable. Without this, dispatch() just runs it synchronously.
-// SerializesModels: If any property is an Eloquent model (User $user), Laravel does not serialize the whole object, 
+// SerializesModels: If any property is an Eloquent model (User $user), Laravel does not serialize the whole object,
 // just store its ID. When this job runs later, re-fetch the model fresh from the database using that ID.
 class SendPasswordResetOtpMailJob implements ShouldQueue
 {
@@ -28,12 +28,12 @@ class SendPasswordResetOtpMailJob implements ShouldQueue
      */
     public function __construct(
         public string $email,
-        public string $otp, 
-        public string $userName, 
+        public string $otp,
+        public string $userName,
         public int $expiryMinutes
     ) {
-        $this->tries = config('otp.mail_retry_times');
-        $this->backoff = config('otp.seconds_between_retries');
+        $this->tries = config('mail.job_tries');
+        $this->backoff = config('mail.job_backoff');
     }
 
     /**

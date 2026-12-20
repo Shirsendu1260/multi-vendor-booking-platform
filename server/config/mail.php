@@ -114,5 +114,12 @@ return [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
-        
+
+    // Shared retry settings for every queued mail job
+    'job_tries' => (int) env('MAIL_RETRY_TIMES', 3),
+    'job_backoff' => array_map(
+        'intval',
+        explode(',', env('SECONDS_BETWEEN_RETRIES', '10,20,30'))
+    ), // array of integers
+
 ];
