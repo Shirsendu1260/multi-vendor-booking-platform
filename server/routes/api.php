@@ -75,6 +75,9 @@ Route::prefix('v1')->group(function() {
             Route::get('/{vendorProfile}', [AdminVendorProfileController::class, 'show'])
                 ->middleware('can:view,vendorProfile') // {vendorProfile} resolves to the real row, applied 'view' rule
                 ->name('admin.vendorProfiles.show');
+            Route::get('/{vendorProfile}/government-id', [AdminVendorProfileController::class, 'governmentId'])
+                ->middleware('can:viewGovernmentId,vendorProfile') // both admin tiers may see the signed document URL
+                ->name('admin.vendorProfiles.governmentId');
             Route::put('/{vendorProfile}/approve', [AdminVendorProfileController::class, 'approve'])
                 ->middleware('can:approve,vendorProfile') // same as above, 'approve' rule this time
                 ->name('admin.vendorProfiles.approve');

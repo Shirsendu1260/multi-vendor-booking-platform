@@ -55,4 +55,10 @@ class VendorProfile extends Model
             ->where('fk_vendor_id', $userId)
             ->first();
     }
+
+    public static function ensureVendorProfileApplicationIsPending(int $vendorProfileId): bool {
+        return self::where('id', $vendorProfileId)
+            ->where('approval_status', VendorProfileApprovalStatusEnum::PENDING->value)
+            ->exists();
+    }
 }

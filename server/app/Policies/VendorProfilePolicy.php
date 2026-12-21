@@ -74,4 +74,9 @@ class VendorProfilePolicy
         // Only both admins can reject a vendor profile
         return in_array($user->role, [UserRoleEnum::SUPER_ADMIN, UserRoleEnum::STAFF_ADMIN]);
     }
+
+    // Determine whether the admin can see the private government ID document
+    public function viewGovernmentId(User $user, VendorProfile $vendorProfile): bool {
+        return in_array($user->role, [UserRoleEnum::SUPER_ADMIN, UserRoleEnum::STAFF_ADMIN]);
+    }
 }

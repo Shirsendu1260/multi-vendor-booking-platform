@@ -3,6 +3,7 @@
 return [
     'email_not_verified' => 'Verify your email address before applying to become a vendor.',
     'no_application' => 'You have not submitted a vendor application yet.',
+    'profile_not_deleted' => 'This vendor profile is not deleted.',
     'already_applied' => 'You already have a vendor application waiting for review.',
     'already_approved' => 'Your vendor application is already approved.',
     'profile_deleted' => 'Your vendor profile was deleted. Please contact an administrator.',
