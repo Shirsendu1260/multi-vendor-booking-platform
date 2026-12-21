@@ -44,6 +44,15 @@ class VendorProfile extends Model
 
     public function governmentIdDocument() {
         return $this->morphOne(Media::class, 'model', 'model_type', 'fk_model_id')
-            ->where('media.type', MediaTypeEnum::GovernmentIdDocument->value);
+            ->where('media.type', MediaTypeEnum::GovernmentIdDocument->value)
+            ->latest();
+    }
+
+
+    // Model functions //
+    public static function getVendorProfile(int $userId): ?VendorProfile {
+        return self::with('governmentIdDocument')
+            ->where('fk_vendor_id', $userId)
+            ->first();
     }
 }

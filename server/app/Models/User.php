@@ -119,4 +119,8 @@ class User extends Authenticatable implements JWTSubject // JWT-aware
 
         return $user;
     }
+
+    public static function ensureEmailIsVerified(int $userId): bool {
+        return self::where('id', $userId)->whereNotNull('email_verified_at')->exists();
+    }
 }
