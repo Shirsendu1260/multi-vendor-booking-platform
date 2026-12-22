@@ -69,28 +69,32 @@ Route::prefix('v1')->group(function() {
         // 'access-admin-api-routes' gate blocks anyone who isn't an admin before they even reach /admin
         // The policy checks then handle the individual row rules
         Route::middleware(['can:access-admin-api-routes'])->prefix('admin')->group(function() {
-            Route::get('/', [AdminVendorProfileController::class, 'index'])
-                ->can('viewAny', VendorProfile::class) // listing everything, no specific row to check against
-                ->name('admin.vendorProfiles.index');
-            Route::get('/{vendorProfile}', [AdminVendorProfileController::class, 'show'])
-                ->middleware('can:view,vendorProfile') // {vendorProfile} resolves to the real row, applied 'view' rule
-                ->name('admin.vendorProfiles.show');
-            Route::get('/{vendorProfile}/government-id', [AdminVendorProfileController::class, 'governmentId'])
-                ->middleware('can:viewGovernmentId,vendorProfile') // both admin tiers may see the signed document URL
-                ->name('admin.vendorProfiles.governmentId');
-            Route::put('/{vendorProfile}/approve', [AdminVendorProfileController::class, 'approve'])
-                ->middleware('can:approve,vendorProfile') // same as above, 'approve' rule this time
-                ->name('admin.vendorProfiles.approve');
-            Route::put('/{vendorProfile}/reject', [AdminVendorProfileController::class, 'reject'])
-                ->middleware('can:reject,vendorProfile') // same as above, 'reject' rule this time
-                ->name('admin.vendorProfiles.reject');
-            Route::delete('/{vendorProfile}', [AdminVendorProfileController::class, 'destroy'])
-                ->middleware('can:delete,vendorProfile') // same as above, 'delete' rule this time
-                ->name('admin.vendorProfiles.destroy');
-            Route::put('/{vendorProfile}/restore', [AdminVendorProfileController::class, 'restore'])
-                ->middleware('can:restore,vendorProfile') // same as above, 'restore' rule this time
-                ->withTrashed() // restore must be able to find a soft-deleted profile by its id
-                ->name('admin.vendorProfiles.restore');
+            // All vendor-profile management routes share this prefix, so the
+            // resource path stays separate from any future admin resources.
+            Route::prefix('vendor-profiles')->group(function() {
+                Route::get('/', [AdminVendorProfileController::class, 'index'])
+                    ->can('viewAny', VendorProfile::class) // listing everything, no specific row to check against
+                    ->name('admin.vendorProfiles.index');
+                Route::get('/{vendorProfile}', [AdminVendorProfileController::class, 'show'])
+                    ->middleware('can:view,vendorProfile') // {vendorProfile} resolves to the real row, applied 'view' rule
+                    ->name('admin.vendorProfiles.show');
+                Route::get('/{vendorProfile}/government-id', [AdminVendorProfileController::class, 'governmentId'])
+                    ->middleware('can:viewGovernmentId,vendorProfile') // both admin tiers may see the signed document URL
+                    ->name('admin.vendorProfiles.governmentId');
+                Route::put('/{vendorProfile}/approve', [AdminVendorProfileController::class, 'approve'])
+                    ->middleware('can:approve,vendorProfile') // same as above, 'approve' rule this time
+                    ->name('admin.vendorProfiles.approve');
+                Route::put('/{vendorProfile}/reject', [AdminVendorProfileController::class, 'reject'])
+                    ->middleware('can:reject,vendorProfile') // same as above, 'reject' rule this time
+                    ->name('admin.vendorProfiles.reject');
+                Route::delete('/{vendorProfile}', [AdminVendorProfileController::class, 'destroy'])
+                    ->middleware('can:delete,vendorProfile') // same as above, 'delete' rule this time
+                    ->name('admin.vendorProfiles.destroy');
+                Route::put('/{vendorProfile}/restore', [AdminVendorProfileController::class, 'restore'])
+                    ->middleware('can:restore,vendorProfile') // same as above, 'restore' rule this time
+                    ->withTrashed() // restore must be able to find a soft-deleted profile by its id
+                    ->name('admin.vendorProfiles.restore');
+            });
         });
     });
 });

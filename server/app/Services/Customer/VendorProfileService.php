@@ -43,20 +43,6 @@ class VendorProfileService {
         }
     }
 
-    private function formatProfile(VendorProfile $profile): array {
-        // Expose whether the document exists, but never expose the private Cloudinary URL.
-        return [
-            'id' => $profile->id,
-            'business_name' => $profile->business_name,
-            'has_government_id_document' => $profile->governmentIdDocument !== null, // Using 'governmentIdDocument' relation
-            'approval_status' => $profile->approval_status->value,
-            'review_reason' => $profile->review_reason,
-            'reviewed_at' => $profile->reviewed_at,
-            'created_at' => $profile->created_at,
-            'updated_at' => $profile->updated_at
-        ];
-    }
-
     private function dispatchAdminNotificationEmails(User $user, VendorProfile $profile): void {
         // One job per admin, so one failed delivery does not block the remaining admins for sending emails
         $admins = User::whereIn('role', [
@@ -86,7 +72,7 @@ class VendorProfileService {
         }
     }
 
-    public function apply(array $data, UploadedFile $document): array {
+    public function apply(array $data, UploadedFile $document): VendorProfile {
         $user = User::findOrFail(Auth::id());
 
         // To become a vendor, user's email should be verified first, unless we stop here
@@ -188,17 +174,17 @@ class VendorProfileService {
             }
         }
 
-        // Refresh the relation to fetch the newly uploaded document
-        // It may have cached the old document loaded before the upload.
-        $vendorProfile->load('governmentIdDocument');
+        // Refresh to fetch the DB-generated uuid and the newly uploaded document.
+        // The relation may have cached the old document loaded before the upload.
+        $vendorProfile = $vendorProfile->fresh('governmentIdDocument');
 
         // Dispatch the admin emails only after the commit.
         $this->dispatchAdminNotificationEmails($user, $vendorProfile);
 
-        return $this->formatProfile($vendorProfile);
+        return $vendorProfile;
     }
 
-    public function viewOwn(): array {
+    public function viewOwn(): VendorProfile {
         // Customers only read their own profile; the private document URL is never returned.
         $profile = VendorProfile::getVendorProfile(Auth::id());
 
@@ -206,6 +192,6 @@ class VendorProfileService {
             throw new NotFoundHttpException(__('vendor_profile.no_application'));
         }
 
-        return $this->formatProfile($profile);
+        return $profile;
     }
 }

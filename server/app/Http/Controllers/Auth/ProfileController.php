@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\ChangePasswordRequest;
 use App\Http\Requests\Profile\EmailVerifyConfirmRequest;
 use App\Http\Requests\Profile\UpdateProfileRequest;
+use App\Http\Resources\UserResource;
 use App\Jobs\Mail\SendEmailVerifyOtpMailJob;
 use App\Libraries\ApiResponse;
 use App\Models\User;
+use App\Models\Media;
 use App\OtpPurposeEnum;
 use App\Services\Auth\ProfileService;
 use App\Services\Otp\OtpService;
@@ -25,7 +27,8 @@ class ProfileController extends Controller
     }
 
     public function getProfile(Request $request) {
-        $result = $this->profileService->getProfile();
+        $user = $this->profileService->getProfile();
+        $result = $this->formatUserProfile($user, $user->profilePicture);
         return ApiResponse::success($result, __('profile.profile_retrieved'), 200);
     }
 
@@ -35,9 +38,21 @@ class ProfileController extends Controller
             ? $request->file('profile_picture') 
             : null;
 
-        $result = $this->profileService->updateProfile($data, $profilePictureFile);
+        $user = $this->profileService->updateProfile($data, $profilePictureFile);
+        $result = $this->formatUserProfile($user, $user->profilePicture);
 
         return ApiResponse::success($result, __('profile.profile_updated_success'), 200);
+    }
+
+    private function formatUserProfile(User $user, ?Media $profilePicture): array {
+        // Base user fields come from UserResource
+        // The profile endpoint adds picture URLs and timestamps on top of them.
+        return array_merge((new UserResource($user))->resolve(), [
+            'profile_picture_url' => $profilePicture?->cloudinary_original_secure_url,
+            'profile_picture_thumbnail_url' => $profilePicture?->cloudinary_thumbnail_secure_url,
+            'created_at' => $user->created_at,
+            'updated_at' => $user->updated_at
+        ]);
     }
 
     public function changePassword(ChangePasswordRequest $request) {

@@ -1,0 +1,27 @@
+info:
+  name: vendor-apply
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{server}}/vendor-profile/apply"
+  body:
+    type: multipart-form
+    data:
+      - name: business_name
+        type: text
+        value: Book Wedding Venue in Kolkata
+      - name: government_id_document
+        type: file
+        value:
+          - /home/sm/Downloads/example-pdf.pdf
+        contentType: application/pdf
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

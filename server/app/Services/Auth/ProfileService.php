@@ -20,22 +20,11 @@ class ProfileService {
 
     }
 
-    public function getProfile(): array {
-        $user = User::with('profilePicture')->find(Auth::id());
-
-        return [
-            'uuid' => $user->uuid,
-            'name' => $user->name,
-            'email' => $user->email,
-            'phone' => $user->phone,
-            'profile_picture_url' => $user->profilePicture?->cloudinary_original_secure_url,
-            'profile_picture_thumbnail_url' => $user->profilePicture?->cloudinary_thumbnail_secure_url,
-            'created_at' => $user->created_at,
-            'updated_at' => $user->updated_at,
-        ];
+    public function getProfile(): User {
+        return User::with('profilePicture')->find(Auth::id());
     }
 
-    public function updateProfile(array $data, ?UploadedFile $profilePictureFile): array {
+    public function updateProfile(array $data, ?UploadedFile $profilePictureFile): User {
         $user = User::with('profilePicture')->find(Auth::id());
         // dd($data, $profilePictureFile);
 
@@ -89,16 +78,11 @@ class ProfileService {
             $currentProfilePicture = $newProfilePicture;
         }
 
-        return [
-            'uuid' => $user->uuid,
-            'name' => $user->name,
-            'email' => $user->email,
-            'phone' => $user->phone,
-            'profile_picture_url' => $currentProfilePicture?->cloudinary_original_secure_url,
-            'profile_picture_thumbnail_url' => $currentProfilePicture?->cloudinary_thumbnail_secure_url,
-            'created_at' => $user->created_at,
-            'updated_at' => $user->updated_at,
-        ];
+        // The relation loaded by updateUserData() may still point at the old row,
+        // so set the picture we actually want the response to show.
+        $user->setRelation('profilePicture', $currentProfilePicture);
+
+        return $user;
     }
 
     public function changePassword(string $currentPassword, string $newPassword): void {

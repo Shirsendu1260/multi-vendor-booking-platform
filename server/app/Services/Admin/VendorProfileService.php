@@ -9,6 +9,7 @@ use App\Models\VendorProfile;
 use App\Services\Media\MediaService;
 use App\UserRoleEnum;
 use App\VendorProfileApprovalStatusEnum;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -58,29 +59,8 @@ class VendorProfileService {
         }
     }
 
-    private function formatProfile(VendorProfile $vendorProfile): array {
-        // has_government_id_document tells the admin a document exists, but never exposes the URL.
-        return [
-            'id' => $vendorProfile->id,
-            'business_name' => $vendorProfile->business_name,
-            'approval_status' => $vendorProfile->approval_status->value,
-            'review_reason' => $vendorProfile->review_reason,
-            'reviewed_at' => $vendorProfile->reviewed_at,
-            'has_government_id_document' => $vendorProfile->governmentIdDocument !== null,
-            'vendor' => $vendorProfile->vendor === null ? null : [
-                'id' => $vendorProfile->vendor->id,
-                'name' => $vendorProfile->vendor->name,
-                'email' => $vendorProfile->vendor->email,
-                'phone' => $vendorProfile->vendor->phone,
-                'role' => $vendorProfile->vendor->role,
-            ],
-            'created_at' => $vendorProfile->created_at,
-            'updated_at' => $vendorProfile->updated_at,
-        ];
-    }
-
     // Paginated admin list with optional status and search filters.
-    public function list(array $filters): array {
+    public function list(array $filters): LengthAwarePaginator {
         $query = VendorProfile::with(['vendor', 'governmentIdDocument']);
 
         if(!empty($filters['status'])) {
@@ -107,24 +87,14 @@ class VendorProfileService {
             });
         }
 
-        // Laravel paginates the query, then we only format the models on this page.
-        $paginator = $query->latest()->paginate(config('pagination.max_paginated_data_count'));
-
-        $formattedVendorProfiles = [];
-        foreach($paginator->items() as $vendorProfile) {
-            array_push($formattedVendorProfiles, $this->formatProfile($vendorProfile));
-        }
-
-        // Put formatted arrays into the paginator and let Laravel build its standard response array.
-        $paginator->setCollection(collect($formattedVendorProfiles));
-
-        return $paginator->toArray();
+        // Laravel paginates the query; the controller shapes each model with VendorProfileResource.
+        return $query->latest()->paginate(config('pagination.max_paginated_data_count'));
     }
 
     // Single profile for the review screen. The private document URL is not included.
-    public function view(VendorProfile $vendorProfile): array {
+    public function view(VendorProfile $vendorProfile): VendorProfile {
         $vendorProfile->load(['vendor', 'governmentIdDocument']);
-        return $this->formatProfile($vendorProfile);
+        return $vendorProfile;
     }
 
     // Temporary signed URL for the government ID PDF for admin-only.
@@ -142,7 +112,7 @@ class VendorProfileService {
     }
 
     // Approve a pending application and promote the applicant to vendor.
-    public function approve(VendorProfile $vendorProfile): array {
+    public function approve(VendorProfile $vendorProfile): VendorProfile {
         DB::beginTransaction();
 
         try {
@@ -180,11 +150,11 @@ class VendorProfileService {
         $lockedVendorProfile->load('vendor');
         $this->dispatchReviewDecisionEmail($lockedVendorProfile);
 
-        return $this->formatProfile($lockedVendorProfile);
+        return $lockedVendorProfile;
     }
 
     // Reject a pending application with a reason. The user stays a customer.
-    public function reject(VendorProfile $vendorProfile, string $reviewReason): array {
+    public function reject(VendorProfile $vendorProfile, string $reviewReason): VendorProfile {
         DB::beginTransaction();
 
         try {
@@ -218,7 +188,7 @@ class VendorProfileService {
         $lockedVendorProfile->load('vendor');
         $this->dispatchReviewDecisionEmail($lockedVendorProfile, $reviewReason);
 
-        return $this->formatProfile($lockedVendorProfile);
+        return $lockedVendorProfile;
     }
 
     // Super-admin only: soft delete a profile and demote an approved vendor.

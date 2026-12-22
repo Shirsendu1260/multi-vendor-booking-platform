@@ -45,8 +45,13 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         // Auth errors
+        // Keep the service's specific message when it has one
         $exceptions->render(function (AuthenticationException $e) {
-            return ApiResponse::error(null, __('general.unauthenticated'), 401);
+            $message = $e->getMessage();
+            if($message === '' || $message === 'Unauthenticated.') {
+                $message = __('general.unauthenticated');
+            }
+            return ApiResponse::error(null, $message, 401);
         });
 
         // JWT related errors
