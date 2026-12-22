@@ -6,4 +6,4 @@ info:
 request:
   auth:
     type: bearer
-    token: "{{access_token}}"
+    token: "{{admin_access_token}}"

@@ -11,11 +11,11 @@ http:
     data:
       - name: business_name
         type: text
-        value: Book Wedding Venue in Kolkata
+        value: Test Service
       - name: government_id_document
         type: file
         value:
-          - /home/sm/Downloads/example-pdf.pdf
+          - /home/sm/Downloads/sample.pdf
         contentType: application/pdf
   auth: inherit
 

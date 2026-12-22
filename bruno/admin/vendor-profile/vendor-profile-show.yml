@@ -1,0 +1,20 @@
+info:
+  name: vendor-profile-show
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{server}}/admin/vendor-profiles/:vendorProfile"
+  params:
+    - name: vendorProfile
+      value: "2"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

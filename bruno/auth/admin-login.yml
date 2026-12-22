@@ -1,0 +1,32 @@
+info:
+  name: admin-login
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{server}}/auth/login"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "admin@test.com",
+        "password": "admin123"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const accessToken = res.getBody()?.data?.tokens?.access_token;
+        if((accessToken != null) && (accessToken != undefined)) {
+          bru.setEnvVar('admin_access_token', accessToken);  
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

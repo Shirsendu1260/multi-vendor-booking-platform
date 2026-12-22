@@ -1,0 +1,20 @@
+info:
+  name: vendor-profile-approve
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{server}}/admin/vendor-profiles/:vendorProfile/approve"
+  params:
+    - name: vendorProfile
+      value: "2"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
