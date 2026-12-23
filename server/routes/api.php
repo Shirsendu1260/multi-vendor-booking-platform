@@ -3,7 +3,10 @@
 use App\Http\Controllers\Admin\VendorProfileController as AdminVendorProfileController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\Customer\ServiceController as CustomerServiceController;
 use App\Http\Controllers\Customer\VendorProfileController as CustomerVendorProfileController;
+use App\Http\Controllers\Vendor\ServiceController as VendorServiceController;
+use App\Http\Controllers\Vendor\SlotController as VendorSlotController;
 use App\Http\Middleware\EnsureAccessToken;
 use App\Libraries\ApiResponse;
 use App\Models\VendorProfile;
@@ -28,6 +31,14 @@ Route::prefix('v1')->group(function() {
             Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('auth.forgotPassword');
             Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('auth.resetPassword');
         });
+    });
+
+    // Public service browsing routes
+    Route::prefix('services')->group(function() {
+        Route::get('/', [CustomerServiceController::class, 'index'])->name('services.index');
+        Route::get('/{service:uuid}', [CustomerServiceController::class, 'show'])
+            ->whereUuid('service')
+            ->name('services.show');
     });
 
     // Authenticated routes
@@ -63,6 +74,36 @@ Route::prefix('v1')->group(function() {
             Route::get('/', [CustomerVendorProfileController::class, 'viewOwn'])
                 // skipped the policy check here, controller fetches the row for Auth::id()
                 ->name('vendorProfile.viewOwn');
+        });
+
+        // Vendor service and slot management routes
+        Route::prefix('vendor')->group(function() {
+            Route::prefix('services')->group(function() {
+                Route::get('/', [VendorServiceController::class, 'index'])->name('vendor.services.index');
+                Route::post('/', [VendorServiceController::class, 'store'])->name('vendor.services.store');
+                Route::get('/{service:uuid}', [VendorServiceController::class, 'show'])
+                    ->whereUuid('service')
+                    ->name('vendor.services.show');
+                Route::patch('/{service:uuid}', [VendorServiceController::class, 'update'])
+                    ->whereUuid('service')
+                    ->name('vendor.services.update');
+                Route::delete('/{service:uuid}', [VendorServiceController::class, 'destroy'])
+                    ->whereUuid('service')
+                    ->name('vendor.services.destroy');
+                Route::get('/{service:uuid}/slots', [VendorSlotController::class, 'index'])
+                    ->whereUuid('service')
+                    ->name('vendor.serviceSlots.index');
+                Route::post('/{service:uuid}/slots', [VendorSlotController::class, 'store'])
+                    ->whereUuid('service')
+                    ->name('vendor.serviceSlots.store');
+            });
+
+            Route::patch('/slots/{slot:uuid}', [VendorSlotController::class, 'update'])
+                ->whereUuid('slot')
+                ->name('vendor.slots.update');
+            Route::delete('/slots/{slot:uuid}', [VendorSlotController::class, 'destroy'])
+                ->whereUuid('slot')
+                ->name('vendor.slots.destroy');
         });
 
         // Admin related routes

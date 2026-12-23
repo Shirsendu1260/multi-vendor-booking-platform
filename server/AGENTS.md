@@ -174,7 +174,7 @@ Implemented:
   - Emails: one job per admin on a new application, one job to the applicant on a decision
 
 Not started:
-- Services, Slots, Bookings, Payments - the whole booking flow. This includes the hardest part of the project: preventing double-booking on a slot under concurrent requests. No locking strategy has been chosen yet (candidates: optimistic locking, pessimistic row locks with `lockForUpdate`, a unique constraint on `slot_id` doing the enforcement, or serializing writes through a queue). Don't guess at this, ask the user which approach they want before writing booking logic, since this is the part of the project meant to show off real concurrency understanding.
+- Services, Slots, Bookings, Payments - the whole booking flow. This includes the hardest part of the project: preventing double-booking on a slot under concurrent requests. Chosen strategy: pessimistic locking. Booking creation runs in a transaction, locks the slot row with `lockForUpdate()`, re-checks `slots.status` is `available`, marks it `booked`, then inserts the booking. The existing unique `bookings.fk_slot_id` constraint is the final backstop; a unique violation or non-available slot maps to a clean conflict response. Booking cancellation/refund lifecycle is still to be designed: because `fk_slot_id` is unique even across cancelled/soft-deleted rows, either reuse the booking row or replace it with a partial unique index.
 - Deployment config beyond local dev.
 
 ## Folder structure, follow this exactly
