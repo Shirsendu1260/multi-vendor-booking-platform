@@ -19,4 +19,7 @@ class SlotController extends Controller
 
     public function destroy(Slot $slot) {
     }
+
+    public function restore(Slot $slot) {
+    }
 }

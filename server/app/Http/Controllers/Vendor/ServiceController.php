@@ -21,4 +21,7 @@ class ServiceController extends Controller
 
     public function destroy(Service $service) {
     }
+
+    public function restore(Service $service) {
+    }
 }

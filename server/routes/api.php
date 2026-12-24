@@ -9,6 +9,8 @@ use App\Http\Controllers\Vendor\ServiceController as VendorServiceController;
 use App\Http\Controllers\Vendor\SlotController as VendorSlotController;
 use App\Http\Middleware\EnsureAccessToken;
 use App\Libraries\ApiResponse;
+use App\Models\Service;
+use App\Models\Slot;
 use App\Models\VendorProfile;
 use Illuminate\Support\Facades\Route;
 
@@ -34,8 +36,11 @@ Route::prefix('v1')->group(function() {
     });
 
     // Public service browsing routes
+    // No policy check needed here. Public viewing don't have a logged-in user, so a policy would block them.
+    // The service must only return active services to the public.
     Route::prefix('services')->group(function() {
-        Route::get('/', [CustomerServiceController::class, 'index'])->name('services.index');
+        Route::get('/', [CustomerServiceController::class, 'index'])
+            ->name('services.index');
         Route::get('/{service:uuid}', [CustomerServiceController::class, 'show'])
             ->whereUuid('service')
             ->name('services.show');
@@ -79,31 +84,55 @@ Route::prefix('v1')->group(function() {
         // Vendor service and slot management routes
         Route::prefix('vendor')->group(function() {
             Route::prefix('services')->group(function() {
-                Route::get('/', [VendorServiceController::class, 'index'])->name('vendor.services.index');
-                Route::post('/', [VendorServiceController::class, 'store'])->name('vendor.services.store');
+                Route::get('/', [VendorServiceController::class, 'index'])
+                    ->can('viewAny', Service::class)
+                    ->name('vendor.services.index');
+                Route::post('/', [VendorServiceController::class, 'store'])
+                    ->can('create', Service::class)
+                    ->name('vendor.services.store');
                 Route::get('/{service:uuid}', [VendorServiceController::class, 'show'])
+                    ->middleware('can:view,service')
                     ->whereUuid('service')
                     ->name('vendor.services.show');
                 Route::patch('/{service:uuid}', [VendorServiceController::class, 'update'])
+                    ->middleware('can:update,service')
                     ->whereUuid('service')
                     ->name('vendor.services.update');
                 Route::delete('/{service:uuid}', [VendorServiceController::class, 'destroy'])
+                    ->middleware('can:delete,service')
                     ->whereUuid('service')
                     ->name('vendor.services.destroy');
+                Route::put('/{service:uuid}/restore', [VendorServiceController::class, 'restore'])
+                    ->middleware('can:restore,service')
+                    ->whereUuid('service')
+                    ->withTrashed()
+                    ->name('vendor.services.restore');
                 Route::get('/{service:uuid}/slots', [VendorSlotController::class, 'index'])
+                    // same as create: [Slot::class, 'service'] passes the {service} from the URL to the policy
+                    ->can('viewAny', [Slot::class, 'service'])
                     ->whereUuid('service')
                     ->name('vendor.serviceSlots.index');
                 Route::post('/{service:uuid}/slots', [VendorSlotController::class, 'store'])
+                    // [Slot::class, 'service'] tells Laravel to use SlotPolicy and pass the {service} from the URL
+                    // so SlotPolicy::create($user, $service) can check the service belongs to this vendor
+                    ->can('create', [Slot::class, 'service'])
                     ->whereUuid('service')
                     ->name('vendor.serviceSlots.store');
             });
 
             Route::patch('/slots/{slot:uuid}', [VendorSlotController::class, 'update'])
+                ->middleware('can:update,slot')
                 ->whereUuid('slot')
                 ->name('vendor.slots.update');
             Route::delete('/slots/{slot:uuid}', [VendorSlotController::class, 'destroy'])
+                ->middleware('can:delete,slot')
                 ->whereUuid('slot')
                 ->name('vendor.slots.destroy');
+            Route::put('/slots/{slot:uuid}/restore', [VendorSlotController::class, 'restore'])
+                ->middleware('can:restore,slot')
+                ->whereUuid('slot')
+                ->withTrashed()
+                ->name('vendor.slots.restore');
         });
 
         // Admin related routes

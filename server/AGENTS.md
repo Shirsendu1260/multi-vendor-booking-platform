@@ -295,6 +295,18 @@ One vendor profile per user, enforced by a unique `fk_vendor_id` on `vendor_prof
 - Customer apply, admin approve/reject, delete, and restore lock the user row first, then the profile row, so concurrent requests cannot deadlock or double-review.
 - The PDF upload happens inside the DB transaction. On failure the transaction rolls back and the newly uploaded Cloudinary file is deleted. The replaced old document is deleted only after commit, and admin/applicant emails are dispatched only after commit.
 
+## Services and slots
+
+Service and slot routes and policies are scaffolded; controllers/services are still empty and not implemented.
+
+- Customer and vendor URLs use UUIDs (`{service:uuid}` and `{slot:uuid}`) with `whereUuid(...)`. Only admin routes keep integer IDs.
+- Public `/v1/services` routes have no policy checks, because guests have no user and a policy would block them. The controller/service must only return active services (and available slots on service detail).
+- Viewing services and slots is open to anyone (`viewAny` and `view` return `true`). Slots are always viewed for one service at a time: the service comes from the URL, and the controller must fetch through `$service->slots()`, never list all slots.
+- Vendor service create/update/delete/restore routes are for approved vendors and only allow managing their own services. Vendor role is only given after approval, so the role check is enough for create.
+- `SlotPolicy::viewAny` and `SlotPolicy::create` need the route's `{service}` as a second argument. The routes pass it with `can('viewAny', [Slot::class, 'service'])` and `can('create', [Slot::class, 'service'])`; the `'service'` string tells Laravel to resolve the route parameter and hand the `Service` model to the policy.
+- A slot can be edited, deleted, or restored unless its status is `booked`; both `available` and `blocked` slots are allowed.
+- Policy comparisons use enum cases directly (`SlotStatusEnum::BOOKED`, `VendorProfileApprovalStatusEnum::APPROVED`) because the models cast those columns to enums. Comparing to `->value` strings would always be false.
+
 ## Pagination
 
 Every paginated endpoint uses one fixed page size, read from `config('pagination.max_paginated_data_count')`, backed by `MAX_PAGINATED_DATA_COUNT` (default 15). Clients cannot override it; request validation must not accept `per_page`.
