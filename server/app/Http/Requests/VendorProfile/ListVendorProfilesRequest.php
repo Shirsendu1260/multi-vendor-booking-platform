@@ -26,7 +26,8 @@ class ListVendorProfilesRequest extends FormRequest
     {
         return [
             'status' => ['nullable', Rule::enum(VendorProfileApprovalStatusEnum::class)],
-            'search' => 'nullable|string|max:255'
+            'search' => 'nullable|string|max:255',
+            'with_trashed' => 'sometimes|boolean|in:1'
         ];
     }
 }

@@ -63,6 +63,10 @@ class VendorProfileService {
     public function list(array $filters): LengthAwarePaginator {
         $query = VendorProfile::with(['vendor', 'governmentIdDocument']);
 
+        if($filters['with_trashed'] ?? false) {
+            $query->withTrashed();
+        }
+
         if(!empty($filters['status'])) {
             $query->where('approval_status', $filters['status']);
         }

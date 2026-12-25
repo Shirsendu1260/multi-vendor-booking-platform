@@ -23,7 +23,7 @@ class ListVendorServicesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'with_trashed' => 'nullable|boolean'
+            'with_trashed' => 'sometimes|boolean|in:1'
         ];
     }
 }
