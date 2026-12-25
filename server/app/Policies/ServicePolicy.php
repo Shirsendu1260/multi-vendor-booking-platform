@@ -47,6 +47,13 @@ class ServicePolicy
             && $service->vendorProfile?->approval_status === VendorProfileApprovalStatusEnum::APPROVED;
     }
 
+    // Determine whether the user can toggle the service's active status.
+    public function toggleActive(User $user, Service $service): bool {
+        // service must belong to vendor, vendor must be approved
+        return $service->vendorProfile?->fk_vendor_id === $user->id
+            && $service->vendorProfile?->approval_status === VendorProfileApprovalStatusEnum::APPROVED;
+    }
+
     /**
      * Determine whether the user can delete the model.
      */

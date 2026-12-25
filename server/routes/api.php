@@ -107,6 +107,10 @@ Route::prefix('v1')->group(function() {
                     ->whereUuid('service')
                     ->withTrashed()
                     ->name('vendor.services.restore');
+                Route::patch('/{service:uuid}/active', [VendorServiceController::class, 'toggleActive'])
+                    ->middleware('can:toggleActive,service')
+                    ->whereUuid('service')
+                    ->name('vendor.services.toggleActive');
                 Route::get('/{service:uuid}/slots', [VendorSlotController::class, 'index'])
                     // same as create: [Slot::class, 'service'] passes the {service} from the URL to the policy
                     ->can('viewAny', [Slot::class, 'service'])

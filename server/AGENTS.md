@@ -304,7 +304,9 @@ Service and slot routes and policies are scaffolded; controllers/services are st
 - Viewing services and slots is open to anyone (`viewAny` and `view` return `true`). Slots are always viewed for one service at a time: the service comes from the URL, and the controller must fetch through `$service->slots()`, never list all slots.
 - Vendor service create/update/delete/restore routes are for approved vendors and only allow managing their own services. Vendor role is only given after approval, so the role check is enough for create.
 - `SlotPolicy::viewAny` and `SlotPolicy::create` need the route's `{service}` as a second argument. The routes pass it with `can('viewAny', [Slot::class, 'service'])` and `can('create', [Slot::class, 'service'])`; the `'service'` string tells Laravel to resolve the route parameter and hand the `Service` model to the policy.
-- A slot can be edited, deleted, or restored unless its status is `booked`; both `available` and `blocked` slots are allowed.
+- A slot can be edited, deleted, or restored unless its status is `booked`; both `available` and `blocked` slots are allowed. Vendors may only switch a slot between `available` and `blocked`; only the booking flow sets `booked`.
+- A service cannot be soft-deleted while any of its slots are `booked` or it has active bookings; return a conflict instead.
+- Vendors toggle a service's active flag through `PATCH /v1/vendor/services/{service:uuid}/active`, guarded by `ServicePolicy::toggleActive` (own service, approved vendor).
 - Policy comparisons use enum cases directly (`SlotStatusEnum::BOOKED`, `VendorProfileApprovalStatusEnum::APPROVED`) because the models cast those columns to enums. Comparing to `->value` strings would always be false.
 
 ## Pagination
