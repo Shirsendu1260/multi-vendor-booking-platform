@@ -174,7 +174,7 @@ Implemented:
   - Emails: one job per admin on a new application, one job to the applicant on a decision
 - Services and Slots plumbing (routes, policies, requests, resources, lang, thin controllers, simple CRUD service methods, migration for DB overlap prevention).
   - Intentionally left as study scaffolds for the project owner: all list/viewPublic queries, slot overlap check, transaction/lock flows, service delete guard, and service/slot restore logic.
-  - The DB migration adds a `slots_time_range_check` CHECK constraint and a `slots_prevent_overlap` trigger using an advisory lock per service.
+  - The DB migration adds only a `slots_time_range_check` CHECK constraint (`end_time > start_time`); overlap prevention itself is handled in application code with the parent service row lock.
 
 Not started:
 - Bookings, Payments - the booking flow. This includes the hardest part of the project: preventing double-booking on a slot under concurrent requests. Chosen strategy: pessimistic locking. Booking creation runs in a transaction, locks the slot row with `lockForUpdate()`, re-checks `slots.status` is `available`, marks it `booked`, then inserts the booking. The existing partial unique index on active `bookings.fk_slot_id` is the final backstop; a unique violation or non-available slot maps to a clean conflict response. Booking cancellation/refund lifecycle is still to be designed: because `fk_slot_id` is unique across active bookings, either reuse the booking row or replace it with a partial unique index.
