@@ -93,6 +93,7 @@ Route::prefix('v1')->group(function() {
                 Route::get('/{service:uuid}', [VendorServiceController::class, 'show'])
                     ->middleware('can:view,service')
                     ->whereUuid('service')
+                    ->withTrashed()
                     ->name('vendor.services.show');
                 Route::patch('/{service:uuid}', [VendorServiceController::class, 'update'])
                     ->middleware('can:update,service')

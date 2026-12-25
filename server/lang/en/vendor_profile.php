@@ -17,4 +17,5 @@ return [
     'profile_deleted_success' => 'Vendor profile deleted successfully.',
     'profile_restored_success' => 'Vendor profile restored successfully.',
     'government_id_url_generated' => 'Signed government ID document URL generated successfully.',
+    'vendor_profile_not_found' => 'Vendor profile not found.',
 ];
