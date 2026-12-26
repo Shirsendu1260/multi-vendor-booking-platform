@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Service\ListPublicServicesRequest;
 use App\Http\Resources\ServiceResource;
 use App\Libraries\ApiResponse;
 use App\Models\Service;
@@ -12,8 +13,8 @@ class ServiceController extends Controller
 {
     public function __construct(private ServiceService $serviceService) {}
 
-    public function index() {
-        $services = $this->serviceService->listPublic();
+    public function index(ListPublicServicesRequest $request) {
+        $services = $this->serviceService->listPublic($request->validated());
 
         // $services is a Laravel LengthAwarePaginator. It contains two things:
         // 1. The current page’s models, 2. Pagination metadata (current_page, total, per_page, links, etc.)
