@@ -15,6 +15,12 @@ class ServiceController extends Controller
     public function index() {
         $services = $this->serviceService->listPublic();
 
+        // $services is a Laravel LengthAwarePaginator. It contains two things:
+        // 1. The current page’s models, 2. Pagination metadata (current_page, total, per_page, links, etc.)
+        // through() transforms each item in the current page without changing the pagination metadata:
+        // new ServiceResource($service) wraps one service model.
+        // ->resolve() runs the resource’s toArray() and gives back a plain PHP array.
+        // through() replaces the paginator’s model items with those arrays.
         $services->through(function(Service $service) {
             return (new ServiceResource($service))->resolve();
         });
