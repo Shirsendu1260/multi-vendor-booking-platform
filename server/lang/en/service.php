@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'service_not_found' => 'Service not found.',
+    'service_has_no_vendor' => 'The service has no vendor profile.',
     'services_retrieved' => 'Services retrieved successfully.',
     'service_retrieved' => 'Service retrieved successfully.',
     'service_created' => 'Service created successfully.',

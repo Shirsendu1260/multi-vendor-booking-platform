@@ -23,7 +23,9 @@ class ListPublicServicesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'search' => 'nullable|string|max:255'
+            'search' => 'nullable|string|max:255',
+            'min_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
+            'max_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99'
         ];
     }
 }

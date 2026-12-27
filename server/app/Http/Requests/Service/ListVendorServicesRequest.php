@@ -24,7 +24,9 @@ class ListVendorServicesRequest extends FormRequest
     {
         return [
             'with_trashed' => 'sometimes|boolean|in:1',
-            'search' => 'nullable|string|max:255'
+            'search' => 'nullable|string|max:255',
+            'min_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
+            'max_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99'
         ];
     }
 }
