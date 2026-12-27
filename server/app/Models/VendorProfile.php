@@ -7,6 +7,8 @@ use App\VendorProfileApprovalStatusEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 #[Fillable(['fk_vendor_id', 'business_name'])]
 class VendorProfile extends Model
@@ -60,5 +62,16 @@ class VendorProfile extends Model
         return self::where('id', $vendorProfileId)
             ->where('approval_status', VendorProfileApprovalStatusEnum::PENDING->value)
             ->exists();
+    }
+
+    public static function getAuthenticatedVendorProfile(): VendorProfile {
+        $user = User::find(Auth::id());
+        $vendorProfile = $user?->vendorProfile;
+
+        if($vendorProfile === null) {
+            throw new NotFoundHttpException(__('vendor_profile.vendor_profile_not_found'));
+        }
+
+        return $vendorProfile;
     }
 }

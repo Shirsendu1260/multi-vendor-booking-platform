@@ -6,6 +6,7 @@ use App\ServiceCategoryEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 #[Fillable(['fk_vendor_profile_id', 'title', 'description', 'category', 'location', 'price_per_slot'])]
 class Service extends Model
@@ -27,7 +28,7 @@ class Service extends Model
     }
 
 
-    // Realationships //
+    // Relationships //
 
     public function vendorProfile() {
         return $this->belongsTo(VendorProfile::class, 'fk_vendor_profile_id');
@@ -35,5 +36,13 @@ class Service extends Model
 
     public function slots() {
         return $this->hasMany(Slot::class, 'fk_service_id');
+    }
+
+    
+    // Model functions //
+    public static function ensureOwnedService(Service $service, VendorProfile $vendorProfile): void {
+        if($service->fk_vendor_profile_id !== $vendorProfile->id) {
+            throw new NotFoundHttpException(__('general.not_found'));
+        }
     }
 }
