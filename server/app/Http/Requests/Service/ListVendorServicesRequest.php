@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Service;
 
+use App\ServiceCategoryEnum;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ListVendorServicesRequest extends FormRequest
 {
@@ -25,6 +27,8 @@ class ListVendorServicesRequest extends FormRequest
         return [
             'with_trashed' => 'sometimes|boolean|in:1',
             'search' => 'nullable|string|max:255',
+            'category' => ['nullable', Rule::enum(ServiceCategoryEnum::class)],
+            'location' => 'nullable|string|max:500',
             'min_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
             'max_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99'
         ];

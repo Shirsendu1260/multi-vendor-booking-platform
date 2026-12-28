@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'slot_not_found' => 'Slot not found.',
+    'slot_not_deleted' => 'Slot is not deleted.',
     'slots_retrieved' => 'Slots retrieved successfully.',
     'slot_created' => 'Slot created successfully.',
     'slot_updated' => 'Slot updated successfully.',

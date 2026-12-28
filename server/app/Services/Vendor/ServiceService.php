@@ -38,6 +38,16 @@ class ServiceService {
             });
         }
 
+        // Exact category match, for example category=venue.
+        if(!empty($filters['category'])) {
+            $query->where('category', $filters['category']);
+        }
+
+        // Partial location match, for example location=kolkata matches 'Kolkata'.
+        if(!empty($filters['location'])) {
+            $query->where('location', 'like', '%'.$filters['location'].'%');
+        }
+
         // Price based filtering.
         if(isset($filters['min_price'])) {
             $query->where('price_per_slot', '>=', $filters['min_price']);
