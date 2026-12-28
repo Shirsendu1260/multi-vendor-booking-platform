@@ -160,4 +160,4 @@ Access and refresh tokens both carry a `token_version` claim. Why: JWTs cannot b
   - `vendor_profiles (approval_status, deleted_at)` for approved vendor check
   - `slots (fk_service_id, start_time, end_time)` for slot list, overlap check, and date availability
   - `slots (fk_service_id, status, start_time)` for available slots fetching
-- Search and location filters use `LIKE '%text%'`. A normal index cannot help when `%` is at the start, so those columns are not indexed right now.
+- Search and location filters use `LIKE '%text%'`. A normal index cannot help when `%` is at the start, so we added pg_trgm trigram GIN indexes on `services (title)` and `services (location)` for that.

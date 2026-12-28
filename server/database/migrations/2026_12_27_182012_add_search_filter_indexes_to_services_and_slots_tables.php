@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -20,6 +21,37 @@ return new class extends Migration
         // disk space. So we add only the indexes our common queries need.
         // MySQL automatically adds an index for FK columns, but
         // Postgres does not. That is why some fk_* columns are inside the indexes below.
+
+        // Search on title and location uses LIKE '%text%'.
+        // A normal B-tree index cannot help when % is at the start, because the
+        // database does not know where the text starts. So it scans all rows.
+        // pg_trgm breaks text into 3-letter pieces (trigrams).
+        // Example: "kolkata" -> " ko", "kol", "olk", "lka", "kat", "ata", "ta "
+        // Then LIKE '%kolkata%' only checks rows that have "kol", "olk", "lka", "kat", "ata".
+        // Full example:
+        // services table:
+        // id 1 | title "Wedding Hall"     | location "kolkata"
+        // id 2 | title "Photo Studio"     | location "siliguri"
+        // id 3 | title "Catering Service" | location "kolkata wb"
+        // Query: WHERE location LIKE '%kolkata%'
+        // Without index: Postgres checks all 3 rows.
+        // With GIN index: looks up pieces "kol", "olk", "lka", "kat", "ata" and finds rows 1 and 3.
+        // Row 2 is skipped.
+        // GIN index stores each piece and the matching rows. Like a book index.
+        // It makes search reads faster but writes slower and uses more space.
+        // We add it only on title and location for now.
+        // CREATE EXTENSION needs DB permission. On Cloud DBs such as Amazon RDS, if it fails, enable pg_trgm from the dashboard first.
+        DB::statement('CREATE EXTENSION IF NOT EXISTS pg_trgm');
+
+        DB::statement('
+            CREATE INDEX IF NOT EXISTS services_title_trgm_idx
+            ON services USING GIN (title gin_trgm_ops)
+        ');
+
+        DB::statement('
+            CREATE INDEX IF NOT EXISTS services_location_trgm_idx
+            ON services USING GIN (location gin_trgm_ops)
+        ');
 
         Schema::table('services', function (Blueprint $table) {
             // This index is for the public service list with filters.
@@ -97,6 +129,12 @@ return new class extends Migration
      */
     public function down(): void
     {
+        // Drop trigram indexes by name since they were created with raw SQL.
+        DB::statement('DROP INDEX IF EXISTS services_location_trgm_idx');
+        DB::statement('DROP INDEX IF EXISTS services_title_trgm_idx');
+
+        // We do not drop pg_trgm extension here. It is database-wide and safe to keep.
+
         // Drop indexes in reverse order. We pass the exact index name because
         // Laravel can otherwise guess a different auto-generated name.
         Schema::table('slots', function (Blueprint $table) {
