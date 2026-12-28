@@ -21,14 +21,12 @@ This is the same problem Airbnb, BookMyShow, and Urban Company solved at differe
 
 **Double-booking.** Two customers hit "book" on the same slot in the same second. Only one can win. This is a race condition, and the fix is at the database level (locking or unique constraints).
 
-**Booking state machine.** A booking isn't just booked-or-not. It moves through `pending` to `confirmed` to `completed` to `cancelled` (and `refunded`/`disputed` on top of that), and not every transition is legal from every state. Getting this wrong means bugs where a cancelled booking somehow gets reviewed, or a pending booking gets refunded before it was ever paid for.
+**Booking state machine.** A booking isn't just booked-or-not. It moves through `pending` to `confirmed` to `completed` to `cancelled` (and `refunded`/`disputed` on top of that), and not every transition is legal from every state. Getting this wrong means bugs where a cancelled booking somehow gets confirmed, or a pending booking gets refunded before it was ever paid for.
 
 **Payment with hold, capture, and refund.** I'm not charging the customer the second they click book. I authorize the charge first (hold), capture it once the booking is actually confirmed, and refund it (full or partial, depending on timing) if it's cancelled.
 
 **Async notifications via queues.** Booking confirmed, email goes out. That shouldn't block the API response, so it goes on a queue and a worker handles it in the background.
 
 **Search/filter at scale.** Finding venues by location, date, price, category has to stay fast as the data grows, not just work on 10 test rows.
-
-**Reviews tied to completed bookings.** One can only review a booking that's actually in the `completed` state.
 
 **Two levels of admin access.** Splitting "can see everything" from "can change anything" is its own authorization problem. We don't want someone doing support work to accidentally have the power to issue a refund or approve a vendor.

@@ -172,12 +172,15 @@ Implemented:
   - Admin: approve/reject, with an email to the applicant
   - Super admin: delete/restore, including vendor role demotion and re-promotion
   - Emails: one job per admin on a new application, one job to the applicant on a decision
-- Services and Slots plumbing (routes, policies, requests, resources, lang, thin controllers, simple CRUD service methods, migration for DB overlap prevention).
-  - Intentionally left as study scaffolds for the project owner: all list/viewPublic queries, slot overlap check, transaction/lock flows, service delete guard, and service/slot restore logic.
-  - The DB migration adds only a `slots_time_range_check` CHECK constraint (`end_time > start_time`); overlap prevention itself is handled in application code with the parent service row lock.
+- Services and slots: routes, policies, requests, resources, lang files, thin controllers, and the full service layer are implemented.
+  - Customer service list supports search (`title`, `description`, `category`, `location`), `category`, `location`, `min_price`/`max_price`, `date` (`Y-m-d`), and `availability` (`available` / `unavailable`).
+  - Vendor service list supports `with_trashed`, search, `category`, `location`, and `min_price`/`max_price`.
+  - Slot CRUD uses transactions, consistent lock order (service row first, then slot row), time overlap checks, and booked-slot guards.
+  - Migrations added: `slots` CHECK constraint (`end_time > start_time`), partial unique index on active `bookings.fk_slot_id`, and search/filter indexes (normal B-tree indexes plus `pg_trgm` GIN trigram indexes on `services.title` and `services.location`).
+  - Overlap prevention itself is handled in application code while holding the parent service row lock; the DB CHECK only rejects a single invalid slot range.
 
 Not started:
-- Bookings, Payments - the booking flow. This includes the hardest part of the project: preventing double-booking on a slot under concurrent requests. Chosen strategy: pessimistic locking. Booking creation runs in a transaction, locks the slot row with `lockForUpdate()`, re-checks `slots.status` is `available`, marks it `booked`, then inserts the booking. The existing partial unique index on active `bookings.fk_slot_id` is the final backstop; a unique violation or non-available slot maps to a clean conflict response. Booking cancellation/refund lifecycle is still to be designed: because `fk_slot_id` is unique across active bookings, either reuse the booking row or replace it with a partial unique index.
+- Bookings, Payments - the booking flow. This includes the hardest part of the project: preventing double-booking on a slot under concurrent requests. Chosen strategy: pessimistic locking. Booking creation runs in a transaction, locks the slot row with `lockForUpdate()`, re-checks `slots.status` is `available`, marks it `booked`, then inserts the booking. The existing partial unique index on active `bookings.fk_slot_id` (`deleted_at IS NULL` and status not `cancelled`/`refunded`) is the final backstop; a unique violation or non-available slot maps to a clean conflict response. Cancelled/refunded booking rows stay as history and the slot becomes bookable again. Booking cancellation/refund lifecycle still needs to be designed and implemented.
 - Deployment config beyond local dev.
 
 ## Folder structure, follow this exactly
@@ -188,7 +191,8 @@ Controllers and Services are both split by actor, not flat:
 app/Http/Controllers/
     Admin/      - admin-only actions (approve, reject, list all)
     Auth/       - login, register, profile, session management
-    Customer/   - customer-only actions (apply, view own)
+    Customer/   - customer-only actions (apply, view own, public service browsing)
+    Vendor/     - approved vendor service and slot management
 
 app/Services/
     Admin/
@@ -196,13 +200,14 @@ app/Services/
     Customer/
     Media/
     Otp/
+    Vendor/
 ```
 
 A controller's namespace tells you who is allowed to hit it, not what the code does technically. `Admin\VendorProfileController` and `Customer\VendorProfileController` are two different classes with the same short name, living in different namespaces, both operating on the same `VendorProfile` model. This is intentional. Don't merge them into one controller "to reduce duplication." The split exists so a route's protection level is obvious just from its controller's namespace. You will follow the same conventions for upcoming sections as well.
 
 Services mirror the same split. When a new feature needs a service, check whether it is admin-only, customer-only, or shared logic used by both. If it's genuinely shared business logic (like `OtpService`, which both admin and customer flows end up calling through their own thin services), it can live flat or in its own topic folder like `Services/Otp/`. Don't put admin-only and customer-only logic in the same service class just because they touch the same table.
 
-Enums live flat at `App\`, directly in `app/`, not in `App\Enums\`. Every enum in this project (`UserRoleEnum`, `VendorProfileApprovalStatusEnum`, `OtpPurposeEnum`, `BookingStatusEnum`, `PaymentStatusEnum`, `SlotStatusEnum`, `ServiceCategoryEnum`, `MediaTypeEnum`, `MediaStorageTypeEnum`) follows this. Keep new ones there too.
+Enums live flat at `App\`, directly in `app/`, not in `App\Enums\`. Every enum in this project (`UserRoleEnum`, `VendorProfileApprovalStatusEnum`, `OtpPurposeEnum`, `BookingStatusEnum`, `PaymentStatusEnum`, `SlotStatusEnum`, `ServiceCategoryEnum`, `AvailibilityEnum`, `MediaTypeEnum`, `MediaStorageTypeEnum`) follows this. Keep new ones there too.
 
 Model classes use the `#[Fillable([...])]` attribute, not a `$fillable` property. Follow this pattern for any new model.
 
@@ -280,7 +285,7 @@ Every controller response goes through `App\Libraries\ApiResponse`, either `::su
 
 The centralized handler returns the real HTTP status for Symfony/Laravel HTTP exceptions (404, 429, 410, 403, etc.). The final `Throwable` fallback always returns a generic 500 message so internal database errors and file paths are not exposed; Laravel still logs the real exception. Validation errors stay 422 with field errors.
 
-User-facing strings go through Laravel's i18n lang files (`lang/en/*.php`), organized by topic (`auth.php`, `otp.php`, `profile.php`, `mail.php`, `media.php`, `general.php`, `validation.php`). Never hardcode a user-facing message string directly in a controller or service. This was a specific requirement carried over from a past work project and kept here deliberately, even though this app is currently English-only. Email Mailable subjects and the text inside `resources/views/emails/*.blade.php` are currently still hardcoded English; will be English always. Follow the current setup.
+User-facing strings go through Laravel's i18n lang files (`lang/en/*.php`), organized by topic (`auth.php`, `otp.php`, `profile.php`, `mail.php`, `media.php`, `general.php`, `validation.php`, `vendor_profile.php`, `service.php`, `slot.php`). Never hardcode a user-facing message string directly in a controller or service. This was a specific requirement carried over from a past work project and kept here deliberately, even though this app is currently English-only. Email Mailable subjects and the text inside `resources/views/emails/*.blade.php` are currently still hardcoded English; will be English always. Follow the current setup.
 
 ## Media and file storage
 
@@ -300,23 +305,28 @@ One vendor profile per user, enforced by a unique `fk_vendor_id` on `vendor_prof
 
 ## Services and slots
 
-Routes, policies, requests, resources, lang files, controllers, and the DB overlap migration are implemented. The following service-layer logic is intentionally left as TODO scaffolds for the owner to implement: every list* query, public visibility filtering, slot overlap check, transaction/lock flows, service delete guard, and service/slot restore. Controllers for restore are wired to empty service restore methods and return the success response.
+Routes, policies, requests, resources, lang files, controllers, and the service layer are implemented.
 
+- `Customer\ServiceService`: `listPublic()` returns only active, non-deleted services owned by approved vendor profiles, applies filters, and paginates. `viewPublic()` returns 404 for inactive/non-approved services and loads only available slots ordered by `start_time`.
+- `Vendor\ServiceService`: `listOwn()` is scoped to the authenticated vendor and supports `with_trashed` only when `with_trashed=1`; `create`, `update`, `toggleActive`, `delete`, and `restore` use model static helpers for ownership/auth checks. `delete()` locks the service then its slots and returns a conflict if any slot is booked or has an active booking (`pending`, `confirmed`, `disputed`).
+- `Vendor\SlotService`: `listForService()` paginates through `$service->slots()`. `create`, `update`, `delete`, and `restore` run in transactions and lock the parent service row first, then the slot row. Overlap check is `start_time < new_end AND end_time > new_start` within the same service, ignoring the current slot on update/restore. Vendors can only toggle a slot between `available` and `blocked`; only booking flow sets `booked`.
+- Search filters use `LIKE '%text%'`. Normal B-tree indexes cannot use a leading `%`, so `services.title` and `services.location` have `pg_trgm` GIN trigram indexes. `description` and `category` are searched too but are not trigram indexed right now. The index migration also adds normal B-tree indexes for filters, joins, and sorting. If search queries change, check whether these indexes still match the query.
 - Customer and vendor URLs use UUIDs (`{service:uuid}` and `{slot:uuid}`) with `whereUuid(...)`. Only admin routes keep integer IDs.
 - Public `/v1/services` routes have no policy checks, because guests have no user and a policy would block them. The controller/service must only return active services (and available slots on service detail).
 - Viewing services and slots is open to anyone (`viewAny` and `view` return `true`). Slots are always viewed for one service at a time: the service comes from the URL, and the controller must fetch through `$service->slots()`, never list all slots.
 - Vendor service create/update/delete/restore routes are for approved vendors and only allow managing their own services. Vendor role is only given after approval, so the role check is enough for create.
 - `SlotPolicy::viewAny` and `SlotPolicy::create` need the route's `{service}` as a second argument. The routes pass it with `can('viewAny', [Slot::class, 'service'])` and `can('create', [Slot::class, 'service'])`; the `'service'` string tells Laravel to resolve the route parameter and hand the `Service` model to the policy.
-- A slot can be edited, deleted, or restored unless its status is `booked`; both `available` and `blocked` slots are allowed. Vendors may only switch a slot between `available` and `blocked`; only the booking flow sets `booked`.
-- A service cannot be soft-deleted while any of its slots are `booked` or it has active bookings; return a conflict instead.
+- A slot can be edited, deleted, or restored unless its status is `booked`; both `available` and `blocked` slots are allowed.
+- A service cannot be soft-deleted while any of its slots are `booked` or it has active bookings; return a conflict instead. Restoring a service requires it to be soft-deleted first.
 - Vendors toggle a service's active flag through `PATCH /v1/vendor/services/{service:uuid}/active`, guarded by `ServicePolicy::toggleActive` (own service, approved vendor).
 - Policy comparisons use enum cases directly (`SlotStatusEnum::BOOKED`, `VendorProfileApprovalStatusEnum::APPROVED`) because the models cast those columns to enums. Comparing to `->value` strings would always be false.
+- Model static helpers are `VendorProfile::getAuthenticatedVendorProfile()` and `Service::ensureOwnedService()`. Reuse them instead of adding private copies inside services.
 
 ## Pagination
 
 Every paginated endpoint uses one fixed page size, read from `config('pagination.max_paginated_data_count')`, backed by `MAX_PAGINATED_DATA_COUNT` (default 15). Clients cannot override it; request validation must not accept `per_page`.
 
-Return Laravel's own paginator array (`$paginator->toArray()`), not a custom `items`/`pagination` wrapper. Format the current page's models into arrays and put them back with `setCollection()` before calling `toArray()`.
+Return Laravel's own paginator array (`$paginator->toArray()`), not a custom `items`/`pagination` wrapper. Format the current page's models with `$paginator->through(...)` using `(new Resource($model))->resolve()` and then call `$paginator->toArray()`.
 
 ## A few specific bugs that have already been hit and fixed, so they don't get reintroduced
 
