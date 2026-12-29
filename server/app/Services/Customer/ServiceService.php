@@ -21,10 +21,10 @@ class ServiceService {
             $search = $filters['search'];
 
             $query->where(function($query) use ($search) {
-                $query->where('title', 'like', '%'.$search.'%')
-                    ->orWhere('description', 'like', '%'.$search.'%')
-                    ->orWhere('category', 'like', '%'.$search.'%')
-                    ->orWhere('location', 'like', '%'.$search.'%');
+                $query->where('title', 'ilike', '%'.$search.'%')
+                    ->orWhere('description', 'ilike', '%'.$search.'%')
+                    ->orWhere('category', 'ilike', '%'.$search.'%')
+                    ->orWhere('location', 'ilike', '%'.$search.'%');
             });
         }
 
@@ -35,7 +35,7 @@ class ServiceService {
 
         // Partial location match, for example location=kolkata matches 'Kolkata'.
         if(!empty($filters['location'])) {
-            $query->where('location', 'like', '%'.$filters['location'].'%');
+            $query->where('location', 'ilike', '%'.$filters['location'].'%');
         }
 
         // Price based filtering.

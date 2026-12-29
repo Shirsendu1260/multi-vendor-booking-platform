@@ -75,18 +75,18 @@ class VendorProfileService {
             $search = $filters['search'];
 
             // User fetch query runs as a SQL subquery, so no matching IDs are loaded into PHP.
-            // SELECT id FROM users WHERE (name LIKE ? OR email LIKE ?) AND deleted_at IS NULL
+            // SELECT id FROM users WHERE (name ILIKE ? OR email ILIKE ?) AND deleted_at IS NULL
             // Grouped ORs keep the soft-delete filter on both name and email.
             $matchingVendors = User::select('id')
                 ->where(function($query) use ($search) { // SQL subquery by name or email search
-                    $query->where('name', 'like', '%'.$search.'%')
-                        ->orWhere('email', 'like', '%'.$search.'%');
+                    $query->where('name', 'ilike', '%'.$search.'%')
+                        ->orWhere('email', 'ilike', '%'.$search.'%');
                 });
 
-            // Final SQL condition: (business_name LIKE ? OR fk_vendor_id IN (<subquery>))
+            // Final SQL condition: (business_name ILIKE ? OR fk_vendor_id IN (<subquery>))
             // The outer closure groups both ORs so the status filter above still applies.
             $query->where(function($query) use ($search, $matchingVendors) {
-                $query->where('business_name', 'like', '%'.$search.'%')
+                $query->where('business_name', 'ilike', '%'.$search.'%')
                     ->orWhereIn('fk_vendor_id', $matchingVendors);
             });
         }
