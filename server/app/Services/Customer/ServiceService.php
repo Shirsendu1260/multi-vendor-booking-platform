@@ -12,7 +12,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class ServiceService {
     public function listPublic(array $filters): LengthAwarePaginator {
         // Query only active services and whose vendor profile is still approved.
-        $query = Service::where('is_active', true)->whereHas('vendorProfile', function($query) {
+        $query = Service::where('is_active', true)->whereHas('vendorProfile', function($query) { // using 'vendorProfile' relation
             $query->where('approval_status', VendorProfileApprovalStatusEnum::APPROVED->value);
         });
 
@@ -48,43 +48,88 @@ class ServiceService {
 
         // Date and availability filtering both look at the service's slots.
         // Examples of what each filter means:
-        // date=2026-12-31 (no availability filter): show services that have at least one available slot on that day.
-        // availability=available (no date filter): show services that have at least one available slot on any day.
-        // availability=unavailable (no date filter): show services that have 0 available slots (all booked/blocked or no slots).
-        // date=2026-12-31 + availability=unavailable: show services with no available slot on that day.
-        // A slot counts for a date when its time range overlaps that whole day.
+        // date=2026-12-31 (no availability filter): services with at least one available slot that day.
+        // availability=available (no date): services with at least one available slot on any day.
+        // availability=unavailable (no date): services with no available slots at all.
+        // date=2026-12-31 + availability=unavailable: services that have slots that day, but none available.
+        // A slot counts for a date when its time range overlaps that day.
         // Example: slot 2026-12-31 22:00 to 2027-01-01 02:00 overlaps 2026-12-31.
-        // We compare against 00:00 of the date and 00:00 of the next day: slot.start_time < next day 00:00 AND slot.end_time > date 00:00
         $date = $filters['date'] ?? null;
         $availability = $filters['availability'] ?? null;
         $dayStart = null;
         $dayEnd = null;
 
         if($date !== null) {
+            // Suppose user sends date = 2027-01-01.
+            // We want slots that happen on 2027-01-01.
+            // dayStart = 2027-01-01 00:00:00 (when Jan 1 starts)
+            // dayEnd = 2027-01-02 00:00:00 (when Jan 2 starts) (actually the start of the next day)
+            // A slot is on Jan 1 if:
+            // 1. slot starts before Jan 2 starts (start_time < dayEnd)
+            // 2. slot ends after Jan 1 starts (end_time > dayStart)
+            // Slot A: Jan 1 10:00 to Jan 1 12:00 -> yes, both true.
+            // Slot B: Jan 1 22:00 to Jan 2 02:00 -> yes, starts on Jan 1 and ends after.
+            // Slot C: Jan 2 00:00 to Jan 2 02:00 -> no, it starts at Jan 2, not before.
+            // addDay() gives Jan 2 00:00:00. With '<' (less than), a slot
+            // starting exactly at Jan 2 00:00:00 is treated as next day.
             $dayStart = Carbon::createFromFormat('Y-m-d', $date)->startOfDay();
             $dayEnd = $dayStart->copy()->addDay();
         }
 
-        $matchingAvailableSlots = function($slotQuery) use ($dayStart, $dayEnd) {
-            // Slots use SoftDeletes, so soft-deleted slots are already excluded here.
-            $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value);
+        // whereHas('slots', ...) = keep service if it has at least one matching slot.
+        // whereDoesntHave('slots', ...) = keep service if it has zero matching slots.
+        // whereHas SQL uses EXISTS:
+        //   SELECT * FROM services WHERE EXISTS (
+        //       SELECT * FROM slots
+        //       WHERE slots.fk_service_id = services.id AND slots.status = 'available'
+        //   )
+        // EXISTS is true if the inside query finds at least 1 row. 0 rows = false.
+        // whereDoesntHave SQL uses NOT EXISTS:
+        //   SELECT * FROM services WHERE NOT EXISTS (
+        //       SELECT * FROM slots
+        //       WHERE slots.fk_service_id = services.id AND slots.status = 'available'
+        //   )
+        // NOT EXISTS is true if the inside query finds 0 rows.
+        //
+        // slots.fk_service_id = services.id links a slot to the current service.
 
-            // Only limit the slot to one day when the date filter was sent.
-            if($dayStart !== null) {
+        // Case 1: date + unavailable -> has slots that day, but no available slot that day.
+        if($date !== null && $availability === 'unavailable') {
+            // Has at least one slot that day (EXISTS slots on this date).
+            $query->whereHas('slots', function($slotQuery) use ($dayStart, $dayEnd) {
                 $slotQuery->where('start_time', '<', $dayEnd->toDateTimeString())
                     ->where('end_time', '>', $dayStart->toDateTimeString());
-            }
-        };
+            });
 
-        if($availability === 'unavailable') {
-            // whereDoesntHave() = NOT EXISTS (no matching available slot).
-            $query->whereDoesntHave('slots', $matchingAvailableSlots);
+            // Has no available slot that day (NOT EXISTS available slots on this date).
+            $query->whereDoesntHave('slots', function($slotQuery) use ($dayStart, $dayEnd) {
+                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value)
+                    ->where('start_time', '<', $dayEnd->toDateTimeString())
+                    ->where('end_time', '>', $dayStart->toDateTimeString());
+            });
         }
-        elseif($availability === 'available' || $date !== null) {
-            // whereHas() = EXISTS (at least one matching available slot).
-            // Sending date without availability also lands here, because a
-            // customer searching for a date expects only bookable services.
-            $query->whereHas('slots', $matchingAvailableSlots);
+        // Case 2: date -> has at least one available slot that day.
+        elseif($date !== null) {
+            // SQL: EXISTS (available slot where start_time < dayEnd AND end_time > dayStart)
+            $query->whereHas('slots', function($slotQuery) use ($dayStart, $dayEnd) {
+                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value)
+                    ->where('start_time', '<', $dayEnd->toDateTimeString())
+                    ->where('end_time', '>', $dayStart->toDateTimeString());
+            });
+        }
+        // Case 3: available, no date -> has at least one available slot on any day.
+        elseif($availability === 'available') {
+            // SQL: EXISTS (available slot for this service)
+            $query->whereHas('slots', function($slotQuery) {
+                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value);
+            });
+        }
+        // Case 4: unavailable, no date -> has no available slot at all.
+        elseif($availability === 'unavailable') {
+            // SQL: NOT EXISTS (available slot for this service)
+            $query->whereDoesntHave('slots', function($slotQuery) {
+                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value);
+            });
         }
 
         // Order the results.

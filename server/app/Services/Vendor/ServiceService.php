@@ -21,9 +21,9 @@ class ServiceService {
 
         $query = Service::where('fk_vendor_profile_id', $vendorProfile->id);
 
-        // Include soft-deleted services only when with_trashed=1 is sent.
+        // Show only soft-deleted services when with_trashed=1 is sent.
         if($filters['with_trashed'] ?? false) {
-            $query->withTrashed();
+            $query->onlyTrashed();
         }
 
         // If $filters['search'] is present, apply a grouped OR search.

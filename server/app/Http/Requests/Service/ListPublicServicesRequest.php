@@ -34,7 +34,7 @@ class ListPublicServicesRequest extends FormRequest
             // YYYY-MM-DD, for example 2026-12-31.
             'date' => 'nullable|date_format:Y-m-d',
             // available = has at least one available slot, unavailable = has none.
-            'availability' => ['nullable', Rule::in(AvailibilityEnum::class)]
+            'availability' => ['nullable', Rule::enum(AvailibilityEnum::class)]
         ];
     }
 }

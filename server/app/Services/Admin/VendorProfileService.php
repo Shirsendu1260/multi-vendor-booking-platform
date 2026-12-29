@@ -64,7 +64,7 @@ class VendorProfileService {
         $query = VendorProfile::with(['vendor', 'governmentIdDocument']);
 
         if($filters['with_trashed'] ?? false) {
-            $query->withTrashed();
+            $query->onlyTrashed();
         }
 
         if(!empty($filters['status'])) {

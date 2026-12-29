@@ -61,7 +61,7 @@ class UpdateSlotRequest extends FormRequest
             'end_time' => 'nullable|date|after:start_time',
 
             // Vendors may only switch between available and blocked, only the booking flow can set booked.
-            'status' => ['nullable', 'required', Rule::in([
+            'status' => ['nullable', Rule::enum([
                 SlotStatusEnum::AVAILABLE->value,
                 SlotStatusEnum::BLOCKED->value
             ])]
