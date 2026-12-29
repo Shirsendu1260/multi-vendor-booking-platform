@@ -76,22 +76,37 @@ class ServiceService {
             $dayEnd = $dayStart->copy()->addDay();
         }
 
-        // whereHas('slots', ...) = keep service if it has at least one matching slot.
-        // whereDoesntHave('slots', ...) = keep service if it has zero matching slots.
-        // whereHas SQL uses EXISTS:
-        //   SELECT * FROM services WHERE EXISTS (
+        // How whereHas('slots', ...) works inside Laravel:
+        // 1. It takes the slots query from the Service::slots() relationship.
+        // 2. It adds the link: slots.fk_service_id = services.id.
+        //    This means "slots that belong to the service we are checking now".
+        // 3. It adds conditions, for example status = 'available'.
+        // 4. It puts that slots query inside WHERE EXISTS (...).
+        // 5. It does not select slots. It only asks: "does this find at least 1 slot?"
+        // SQL:
+        //   SELECT * FROM services
+        //   WHERE EXISTS (
         //       SELECT * FROM slots
-        //       WHERE slots.fk_service_id = services.id AND slots.status = 'available'
+        //       WHERE slots.fk_service_id = services.id
+        //         AND slots.status = 'available'
         //   )
-        // EXISTS is true if the inside query finds at least 1 row. 0 rows = false.
-        // whereDoesntHave SQL uses NOT EXISTS:
-        //   SELECT * FROM services WHERE NOT EXISTS (
+        // How EXISTS runs, one service at a time:
+        // - Read service id 3.
+        // - Run the inside slots query for service id 3.
+        // - Finds at least 1 slot -> EXISTS true -> service 3 returned.
+        // - Finds 0 slots -> EXISTS false -> service 3 skipped.
+        // - Then check the next service.
+        // - If service 3 has 5 matching slots, it is still returned only once,
+        //   because the result rows are services, not slots.
+        // whereDoesntHave uses NOT EXISTS (opposite check):
+        //   SELECT * FROM services
+        //   WHERE NOT EXISTS (
         //       SELECT * FROM slots
-        //       WHERE slots.fk_service_id = services.id AND slots.status = 'available'
+        //       WHERE slots.fk_service_id = services.id
+        //         AND slots.status = 'available'
         //   )
-        // NOT EXISTS is true if the inside query finds 0 rows.
-        //
-        // slots.fk_service_id = services.id links a slot to the current service.
+        // - Finds 1 or more slots -> NOT EXISTS false -> service skipped.
+        // - Finds 0 slots -> NOT EXISTS true -> service returned.
 
         // Case 1: date + unavailable -> has slots that day, but no available slot that day.
         if($date !== null && $availability === 'unavailable') {
