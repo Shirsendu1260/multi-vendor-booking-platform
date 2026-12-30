@@ -1,0 +1,23 @@
+info:
+  name: create-invalid-slot
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{server}}/vendor/services/{{service_uuid}}/slots"
+  body:
+    type: json
+    data: |-
+      {
+        "start_time": "2027-01-02 15:00:00",
+        "end_time": "2027-01-02 14:00:00"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

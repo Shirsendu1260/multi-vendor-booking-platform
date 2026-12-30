@@ -1,0 +1,23 @@
+info:
+  name: create-adjacent-slot
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{server}}/vendor/services/{{service_uuid}}/slots"
+  body:
+    type: json
+    data: |-
+      {
+        "start_time": "2027-01-02 10:00:00",
+        "end_time": "2027-01-02 12:00:00"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

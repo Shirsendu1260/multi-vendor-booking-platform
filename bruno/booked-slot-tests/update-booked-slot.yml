@@ -1,0 +1,22 @@
+info:
+  name: update-booked-slot
+  type: http
+  seq: 1
+
+http:
+  method: PATCH
+  url: "{{server}}/vendor/slots/{{slot_uuid}}"
+  body:
+    type: json
+    data: |-
+      {
+        "status": "blocked"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

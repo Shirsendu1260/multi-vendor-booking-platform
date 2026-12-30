@@ -1,0 +1,32 @@
+info:
+  name: create-slot
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{server}}/vendor/services/{{service_uuid}}/slots"
+  body:
+    type: json
+    data: |-
+      {
+        "start_time": "2027-01-02 08:00:00",
+        "end_time": "2027-01-02 10:00:00"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const slotUuid = res.getBody()?.data?.uuid;
+        if((slotUuid != null) && (slotUuid != undefined)) {
+          bru.setEnvVar('slot_uuid', slotUuid);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

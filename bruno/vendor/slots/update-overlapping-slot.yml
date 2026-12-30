@@ -1,0 +1,22 @@
+info:
+  name: update-overlapping-slot
+  type: http
+  seq: 8
+
+http:
+  method: PATCH
+  url: "{{server}}/vendor/slots/{{slot_uuid}}"
+  body:
+    type: json
+    data: |-
+      {
+        "start_time": "2027-01-01 09:55:00"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

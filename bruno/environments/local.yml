@@ -6,3 +6,9 @@ variables:
     name: access_token
   - secret: true
     name: admin_access_token
+  - secret: true
+    name: vendor_access_token
+  - secret: true
+    name: service_uuid
+  - secret: true
+    name: slot_uuid

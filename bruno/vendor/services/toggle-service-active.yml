@@ -1,0 +1,22 @@
+info:
+  name: toggle-service-active
+  type: http
+  seq: 6
+
+http:
+  method: PATCH
+  url: "{{server}}/vendor/services/{{service_uuid}}/active"
+  body:
+    type: json
+    data: |-
+      {
+        "is_active": true
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

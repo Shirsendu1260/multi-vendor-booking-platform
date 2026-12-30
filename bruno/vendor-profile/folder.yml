@@ -6,4 +6,4 @@ info:
 request:
   auth:
     type: bearer
-    token: "{{access_token}}"
+    token: "{{vendor_access_token}}"

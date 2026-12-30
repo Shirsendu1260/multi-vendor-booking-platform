@@ -1,0 +1,16 @@
+info:
+  name: restore-slot
+  type: http
+  seq: 10
+
+http:
+  method: PUT
+  url: "{{server}}/vendor/slots/{{slot_uuid}}/restore"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

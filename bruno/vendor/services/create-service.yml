@@ -1,0 +1,35 @@
+info:
+  name: create-service
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{server}}/vendor/services"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Bengali Catering in Kalyani",
+        "description": "Authentic Bengali catering services in Kalyani",
+        "category": "catering",
+        "location": "Kalyani",
+        "price_per_slot": 2000
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const serviceUuid = res.getBody()?.data?.uuid;
+        if((serviceUuid != null) && (serviceUuid != undefined)) {
+          bru.setEnvVar('service_uuid', serviceUuid);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

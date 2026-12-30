@@ -1,0 +1,16 @@
+info:
+  name: list-public-services
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{server}}/services"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
