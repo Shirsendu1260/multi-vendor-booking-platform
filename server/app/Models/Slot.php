@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\SlotStatusEnum;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -35,5 +36,18 @@ class Slot extends Model
 
     public function booking() {
         return $this->hasOne(Booking::class, 'fk_slot_id');
+    }
+
+
+    // Model functions //
+
+    public static function blockPastSlots(): int {
+        $now = Carbon::now()->toDateTimeString();
+
+        $updatedRows = self::where('status', SlotStatusEnum::AVAILABLE->value)
+            ->where('start_time', '<', $now)
+            ->update(['status' => SlotStatusEnum::BLOCKED->value]);
+
+        return $updatedRows;
     }
 }
