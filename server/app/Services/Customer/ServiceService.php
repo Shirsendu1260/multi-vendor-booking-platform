@@ -59,6 +59,9 @@ class ServiceService {
         $dayStart = null;
         $dayEnd = null;
 
+        // Past slots can no longer be booked. Only count slots starting after now.
+        $now = Carbon::now()->toDateTimeString();
+
         if($date !== null) {
             // Suppose user sends date = 2027-01-01.
             // We want slots that happen on 2027-01-01.
@@ -117,8 +120,9 @@ class ServiceService {
             });
 
             // Has no available slot that day (NOT EXISTS available slots on this date).
-            $query->whereDoesntHave('slots', function($slotQuery) use ($dayStart, $dayEnd) {
+            $query->whereDoesntHave('slots', function($slotQuery) use ($dayStart, $dayEnd, $now) {
                 $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value)
+                    ->where('start_time', '>=', $now)
                     ->where('start_time', '<', $dayEnd->toDateTimeString())
                     ->where('end_time', '>', $dayStart->toDateTimeString());
             });
@@ -126,8 +130,9 @@ class ServiceService {
         // Case 2: date -> has at least one available slot that day.
         elseif($date !== null) {
             // SQL: EXISTS (available slot where start_time < dayEnd AND end_time > dayStart)
-            $query->whereHas('slots', function($slotQuery) use ($dayStart, $dayEnd) {
+            $query->whereHas('slots', function($slotQuery) use ($dayStart, $dayEnd, $now) {
                 $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value)
+                    ->where('start_time', '>=', $now)
                     ->where('start_time', '<', $dayEnd->toDateTimeString())
                     ->where('end_time', '>', $dayStart->toDateTimeString());
             });
@@ -135,22 +140,31 @@ class ServiceService {
         // Case 3: available, no date -> has at least one available slot on any day.
         elseif($availability === 'available') {
             // SQL: EXISTS (available slot for this service)
-            $query->whereHas('slots', function($slotQuery) {
-                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value);
+            $query->whereHas('slots', function($slotQuery) use ($now) {
+                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value)
+                    ->where('start_time', '>=', $now);
             });
         }
         // Case 4: unavailable, no date -> has no available slot at all.
         elseif($availability === 'unavailable') {
             // SQL: NOT EXISTS (available slot for this service)
-            $query->whereDoesntHave('slots', function($slotQuery) {
-                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value);
+            $query->whereDoesntHave('slots', function($slotQuery) use ($now) {
+                $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value)
+                    ->where('start_time', '>=', $now);
             });
         }
 
         // Count available slots for each service so the public list can show it.
         // Slot uses SoftDeletes, so soft-deleted slots are not counted.
-        $query->withCount(['slots as available_slots_count' => function($slotQuery) {
-            $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value);
+        $query->withCount(['slots as available_slots_count' => function($slotQuery) use ($dayStart, $dayEnd, $now) {
+            $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value)
+                ->where('start_time', '>=', $now);
+
+            // If a date filter is sent, count only slots on that date.
+            if($dayStart !== null) {
+                $slotQuery->where('start_time', '<', $dayEnd->toDateTimeString())
+                    ->where('end_time', '>', $dayStart->toDateTimeString());
+            }
         }]);
 
         // Order the results.
@@ -169,9 +183,12 @@ class ServiceService {
             throw new NotFoundHttpException(__('service.service_has_no_vendor'));
         }
 
-        // Load only available slots, ordered by start_time.
-        $service->load(['slots' => function($query) {
-            $query->where('status', SlotStatusEnum::AVAILABLE->value)->orderBy('start_time');
+        // Load only future available slots, ordered by start_time.
+        $now = Carbon::now()->toDateTimeString();
+        $service->load(['slots' => function($query) use ($now) {
+            $query->where('status', SlotStatusEnum::AVAILABLE->value)
+                ->where('start_time', '>=', $now)
+                ->orderBy('start_time');
         }]);
 
         return $service;

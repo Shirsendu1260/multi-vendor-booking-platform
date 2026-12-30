@@ -31,8 +31,8 @@ class ListPublicServicesRequest extends FormRequest
             'location' => 'nullable|string|max:500',
             'min_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
             'max_price' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
-            // YYYY-MM-DD, for example 2026-12-31.
-            'date' => 'nullable|date_format:Y-m-d',
+            // YYYY-MM-DD, for example 2026-12-31. Past dates are not allowed.
+            'date' => 'nullable|date_format:Y-m-d|after_or_equal:today',
             // available = has at least one available slot, unavailable = has none.
             'availability' => ['nullable', Rule::enum(AvailibilityEnum::class)]
         ];
