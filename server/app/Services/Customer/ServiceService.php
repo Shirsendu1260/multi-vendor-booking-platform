@@ -147,6 +147,12 @@ class ServiceService {
             });
         }
 
+        // Count available slots for each service so the public list can show it.
+        // Slot uses SoftDeletes, so soft-deleted slots are not counted.
+        $query->withCount(['slots as available_slots_count' => function($slotQuery) {
+            $slotQuery->where('status', SlotStatusEnum::AVAILABLE->value);
+        }]);
+
         // Order the results.
         return $query->latest()->paginate(config('pagination.max_paginated_data_count'));
     }

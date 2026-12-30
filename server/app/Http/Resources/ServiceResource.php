@@ -24,6 +24,9 @@ class ServiceResource extends JsonResource
             'price_per_slot' => $this->price_per_slot,
             'is_active' => $this->is_active,
 
+            // $this->when(condition, value) includes this field only when true, otherwise leaves it out.
+            'available_slots_count' => $this->when($this->available_slots_count !== null, (int) $this->available_slots_count),
+
             // Only included when the caller loaded the relation.
             // $this->whenLoaded('slots'):
             // If $service->load('slots') (or with('slots')) was already called -> gives the loaded slots collection.
