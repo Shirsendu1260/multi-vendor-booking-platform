@@ -9,7 +9,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Runs every day at 4 AM. Cron expression: 0 4 * * *
+// Runs every 8 hours
 Schedule::command(BlockPastSlots::class)
-    ->dailyAt('04:00')
+    ->cron('0 */8 * * *')
     ->withoutOverlapping(); // Skip if the previous run is still running.
