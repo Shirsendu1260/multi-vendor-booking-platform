@@ -3,6 +3,7 @@
 namespace App\Services\Customer;
 
 use App\Models\Service;
+use App\Models\Slot;
 use App\SlotStatusEnum;
 use App\VendorProfileApprovalStatusEnum;
 use Carbon\Carbon;
@@ -11,6 +12,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ServiceService {
     public function listPublic(array $filters): LengthAwarePaginator {
+        // Mark past available slots as blocked before showing the list.
+        // The scheduled command handles leftovers when nobody opens the list.
+        Slot::blockPastSlots();
+
         // Query only active services and whose vendor profile is still approved.
         $query = Service::where('is_active', true)->whereHas('vendorProfile', function($query) { // using 'vendorProfile' relation
             $query->where('approval_status', VendorProfileApprovalStatusEnum::APPROVED->value);
