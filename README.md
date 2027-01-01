@@ -16,6 +16,7 @@ Extra notes are in `erd.md` and `project-story.md`.
 - Vendor slots: list, create, update, delete, restore
 - Public service list with filters and available slot count
 - Public service detail with future available slots
+- Scheduled cleanup: blocks past slots, completes past bookings, expires unpaid bookings
 - Queued email jobs for OTP and vendor application emails
 
 ## Tech stack
@@ -165,6 +166,12 @@ Start the scheduler in another terminal if needed:
 ```bash
 php artisan schedule:work
 ```
+
+The scheduler runs these cleanup commands (times use `Asia/Kolkata`):
+
+- `app:block-past-slots`: every 12 hours at 12 AM and 12 PM, marks past available slots blocked
+- `app:complete-past-bookings`: daily at 12:15 AM, marks confirmed bookings completed after slot end time
+- `app:expire-unpaid-bookings`: every 12 hours at 12:30 AM and 12:30 PM, cancels pending bookings unpaid for 12 hours and frees the slot
 
 To read log emails:
 
