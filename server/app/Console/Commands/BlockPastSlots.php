@@ -17,7 +17,7 @@ class BlockPastSlots extends Command
     public function handle(): int
     {
         $blockedSlots = Slot::blockPastSlots();
-        $this->info('Slot blocked successfully: ' . $blockedSlots);
+        $this->info('Past slots blocked: ' . $blockedSlots);
         return self::SUCCESS; // explicit return value
     }
 }

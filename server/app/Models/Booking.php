@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\BookingStatusEnum;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -38,5 +39,20 @@ class Booking extends Model
 
     public function payment() {
         return $this->hasOne(Payment::class, 'fk_booking_id');
+    }
+
+
+    // Model functions //
+
+    public static function completePastBookings(): int {
+        $now = Carbon::now()->toDateTimeString();
+
+        $updatedRows = self::join('slots', 'slots.id', '=', 'bookings.fk_slot_id')
+            ->where('bookings.status', BookingStatusEnum::CONFIRMED->value)
+            ->where('slots.end_time', '<', $now)
+            ->whereNull('slots.deleted_at')
+            ->update(['bookings.status' => BookingStatusEnum::COMPLETED->value]);
+
+        return $updatedRows;
     }
 }
