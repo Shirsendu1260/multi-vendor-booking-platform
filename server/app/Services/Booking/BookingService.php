@@ -38,7 +38,8 @@ class BookingService {
                 DB::beginTransaction();
 
                 try {
-                    // Lock rows
+                    // Lock the service first, then the slot, then the booking. Same order everywhere, so
+                    // two jobs don't deadlock each other.
                     $lockedService = Service::join('slots', 'slots.fk_service_id', '=', 'services.id')
                         ->where('slots.id', $booking->fk_slot_id)
                         ->lockForUpdate()
@@ -54,6 +55,11 @@ class BookingService {
                         continue;
                     }
 
+                    // get() is used because one booking can have more than one payment row (for example, a 
+                    // failed attempt followed by another payment). first() would only lock and check the 
+                    // first row, so it could miss a captured payment on another row and wrongly cancel a 
+                    // paid booking. get() locks and returns all active payment rows, and the loop checks 
+                    // every one.
                     $lockedPayments = Payment::where('fk_booking_id', $booking->id)->lockForUpdate()->get();
 
                     // Customer may have just paid before this line, so recheck the three rules.
@@ -67,6 +73,7 @@ class BookingService {
                         continue;
                     }
 
+                    // Check every payment row. One authorized or captured payment means the booking is paid.
                     $hasSuccessfulPayment = false;
                     foreach($lockedPayments as $lockedPayment) {
                         if(in_array($lockedPayment->status, [
@@ -88,6 +95,7 @@ class BookingService {
                     $lockedBooking->status = BookingStatusEnum::CANCELLED;
 
                     // Slot becomes 'available', or 'blocked' if its start time has passed.
+                    // Example: 6 PM slot, now 5 PM -> available. Now 7 PM -> blocked.
                     if($lockedSlot->start_time < $now) {
                         $lockedSlot->status = SlotStatusEnum::BLOCKED;
                     }
@@ -103,6 +111,7 @@ class BookingService {
                     $expiredCount++;
                 }
                 catch(Throwable $e) {
+                    // One bad booking should not stop the rest. Log it, rollback this one, and move on.
                     Log::error('Unpaid booking expiration failed: ' . $e->getMessage());
                     DB::rollBack();
                     continue;

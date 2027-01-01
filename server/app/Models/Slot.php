@@ -44,6 +44,8 @@ class Slot extends Model
     public static function blockPastSlots(): int {
         $now = Carbon::now()->toDateTimeString();
 
+        // Available slots whose start time has already passed become blocked.
+        // Example: slot starts at 5 PM, now 5 PM -> blocked.
         $updatedRows = self::where('status', SlotStatusEnum::AVAILABLE->value)
             ->where('start_time', '<', $now)
             ->update(['status' => SlotStatusEnum::BLOCKED->value]);

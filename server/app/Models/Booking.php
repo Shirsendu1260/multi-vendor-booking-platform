@@ -47,6 +47,8 @@ class Booking extends Model
     public static function completePastBookings(): int {
         $now = Carbon::now()->toDateTimeString();
 
+        // Confirmed bookings whose slot already ended become completed.
+        // Example: 5 PM to 6 PM, now 6:05 PM -> completed.
         $updatedRows = self::join('slots', 'slots.id', '=', 'bookings.fk_slot_id')
             ->where('bookings.status', BookingStatusEnum::CONFIRMED->value)
             ->where('slots.end_time', '<', $now)
