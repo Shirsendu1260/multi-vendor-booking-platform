@@ -34,7 +34,7 @@ return new class extends Migration
         // excluding those statuses directly too.
         //
         // Cases this needs to handle:
-        // 1. Normal active booking (pending/confirmed/completed/disputed)
+        // 1. Normal active booking (pending/confirmed/completed)
         //    -> counted as active, blocks a second booking on the same slot.
         // 2. Booking cancelled (status = cancelled, deleted_at still NULL)
         //    -> excluded because of status, slot can be booked again.

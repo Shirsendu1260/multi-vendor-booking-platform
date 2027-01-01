@@ -66,7 +66,7 @@ erDiagram
         uuid uuid UK
         bigint fk_slot_id FK "partial unique when active"
         bigint fk_customer_id FK
-        string status "pending, confirmed, completed, cancelled, refunded, disputed"
+        string status "pending, confirmed, completed, cancelled, refunded"
         decimal amount "price snapshot at booking time"
         timestamp deleted_at
     }

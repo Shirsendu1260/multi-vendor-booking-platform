@@ -23,7 +23,7 @@ return new class extends Migration
                 ->comment("FK with 'users'");
             $table->string('status', 30)
                 ->default(BookingStatusEnum::PENDING->value)
-                ->comment('pending, confirmed, completed, cancelled, refunded, disputed');
+                ->comment('pending, confirmed, completed, cancelled, refunded');
             
             $table->decimal('amount', 10, 2);
             // We intentionally store the price here even though services.price_per_slot already has it.

@@ -107,6 +107,7 @@ Useful `.env` values:
 - `MAX_PAGINATED_DATA_COUNT`: page size, default 15
 - `JWT_TTL`: access token minutes, default 60
 - `JWT_REFRESH_TTL`: refresh token minutes, default 20160
+- `CANCELLATION_REFUND_CUTOFF_HOURS`: late cancellation refund cutoff in hours, default 4
 
 ### 3. Set up Neon database
 

@@ -155,8 +155,7 @@ class ServiceService {
             if(!empty($slotIds)) {
                 $activeBookingStatuses = [
                     BookingStatusEnum::PENDING->value,
-                    BookingStatusEnum::CONFIRMED->value,
-                    BookingStatusEnum::DISPUTED->value
+                    BookingStatusEnum::CONFIRMED->value
                 ];
                 $hasActiveBooking = Booking::whereIn('fk_slot_id', $slotIds)
                     ->whereIn('status', $activeBookingStatuses)

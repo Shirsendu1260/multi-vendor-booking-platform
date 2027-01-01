@@ -9,5 +9,4 @@ enum BookingStatusEnum: string
     case COMPLETED = 'completed';
     case CANCELLED = 'cancelled';
     case REFUNDED = 'refunded';
-    case DISPUTED = 'disputed';
 }
