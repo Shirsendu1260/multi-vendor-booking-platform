@@ -12,6 +12,7 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "predis/predis": "^3.8",
+        "stripe/stripe-php": "^24.0",
         "tymon/jwt-auth": "^2.3"
     },
     "require-dev": {

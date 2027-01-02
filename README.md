@@ -100,6 +100,12 @@ CLOUDINARY_API_SECRET=your_api_secret
 
 Cloudinary is needed for profile picture upload and vendor government ID PDF upload.
 
+Stripe test secret key:
+
+```dotenv
+STRIPE_SECRET=sk_test_your_key_here
+```
+
 Useful `.env` values:
 
 - `OTP_EXPIRY_MINUTES`: default 15

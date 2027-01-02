@@ -4,6 +4,7 @@ namespace App;
 
 enum PaymentStatusEnum: string
 {
+    case PENDING = 'pending';
     case AUTHORIZED = 'authorized';
     case CAPTURED = 'captured';
     case REFUNDED = 'refunded';

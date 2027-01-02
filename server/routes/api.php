@@ -89,6 +89,10 @@ Route::prefix('v1')->group(function() {
                 Route::post('/', [CustomerBookingController::class, 'store'])
                     ->can('create', Booking::class)
                     ->name('customer.bookings.store');
+                Route::post('/{booking:uuid}/pay', [CustomerBookingController::class, 'pay'])
+                    ->middleware('can:pay,booking')
+                    ->whereUuid('booking')
+                    ->name('customer.bookings.pay');
             });
         });
 

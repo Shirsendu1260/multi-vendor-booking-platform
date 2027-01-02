@@ -183,13 +183,17 @@ Implemented:
   - `Customer\BookingService::create()` runs in a transaction, locks the service row first then the slot row, and rechecks that the service is active, its vendor profile is approved, the slot is `available`, and `start_time` is in the future.
   - On success it marks the slot `booked`, inserts a `pending` booking with the current service price snapshot, and returns the booking with its slot loaded.
   - Conflicts throw `409` with messages from `lang/en/booking.php`. A duplicate active booking caught by the partial unique index (PostgreSQL `23505`) is also mapped to `409`.
+- Payment initiation scaffold (`POST /v1/customer/bookings/{booking:uuid}/pay`) is ready, but `Customer\PaymentService::pay()` is intentionally not implemented yet.
+  - `BookingPolicy::pay` allows only the booking owner while status is `pending`.
+  - `PaymentStatusEnum` includes `pending`, and the payments table defaults `status` to `pending`; `stripe_customer_id` and `stripe_payment_method_id` are nullable until the customer confirms the payment. `STRIPE_SECRET` is read through `config('services.stripe.secret')`.
+  - `stripe/stripe-php` is installed and ready for the payment implementation.
 - Scheduled cleanup commands in `routes/console.php` using `withoutOverlapping()` (app timezone is `Asia/Kolkata`):
   - `app:block-past-slots` (`0 */12 * * *`): `Slot::blockPastSlots()` marks available slots with `start_time <= now` as `blocked`. Public service list also calls it before querying.
   - `app:complete-past-bookings` (`15 0 * * *`): `Booking::completePastBookings()` marks confirmed bookings whose non-deleted slot has ended as `completed`.
   - `app:expire-unpaid-bookings` (`30 */12 * * *`): `BookingService::expireUnpaidBookings()` cancels pending bookings older than 12 hours with no active `authorized`/`captured` payment. Soft-deleted payments count as no payment. Each booking runs in its own transaction with lock order service -> slot -> booking -> payments; locked rows are rechecked, null related rows are skipped, and the slot becomes `available`, or `blocked` if its start time has passed. Stripe payment cancellation and webhook handling are still TODO.
 
 Not started:
-- Payments and Stripe flow: PaymentIntent creation, webhook handling with signature verification, capture/confirm, and refunds. `payments` is one row per booking via unique `fk_booking_id`; `status` is not fillable and defaults to `authorized` at the DB level.
+- Remaining Stripe flow: webhook handling with signature verification, capture/confirm, and refunds. `payments` is one row per booking via unique `fk_booking_id`; `status` is not fillable and defaults to `pending` at the DB level.
 - Booking cancellation and refund lifecycle. Refund rule: full refund if cancelled more than the cutoff before slot start, 50% refund if cancelled within the cutoff (`config('booking.cancellation_refund_cutoff_hours')`, default 4 hours from `CANCELLATION_REFUND_CUTOFF_HOURS`). Cancelled/refunded booking rows stay as history and the slot becomes bookable again, or `blocked` if its start time has passed.
 - Booking list/show for customer, vendor, and admin, and booking emails.
 - Deployment config beyond local dev.
