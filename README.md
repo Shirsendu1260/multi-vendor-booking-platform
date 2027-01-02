@@ -16,6 +16,7 @@ Extra notes are in `erd.md` and `project-story.md`.
 - Vendor slots: list, create, update, delete, restore
 - Public service list with filters and available slot count
 - Public service detail with future available slots
+- Customer booking creation for available future slots with double-booking protection
 - Scheduled cleanup: blocks past slots, completes past bookings, expires unpaid bookings
 - Queued email jobs for OTP and vendor application emails
 
@@ -242,6 +243,12 @@ Logged in:
 | POST | `/vendor-profile/apply` | Apply as vendor |
 | GET | `/vendor-profile` | View own vendor profile |
 
+Customer only:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/customer/bookings` | Create a booking for a slot |
+
 Vendor only:
 
 | Method | Path | Purpose |
@@ -288,6 +295,8 @@ Public service detail returns active services from approved vendors only, with f
 Open `bruno/` in Bruno and select the `local` environment. It points to `http://127.0.0.1:8000/v1`.
 
 After login, copy the access token into `access_token`, `admin_access_token`, or `vendor_access_token`.
+
+Customer booking requests use `slot_uuid` and save the created booking's `uuid` into `booking_uuid`.
 
 ## Common commands
 

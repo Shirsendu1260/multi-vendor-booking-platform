@@ -178,13 +178,20 @@ Implemented:
   - Slot CRUD uses transactions, consistent lock order (service row first, then slot row), time overlap checks, and booked-slot guards.
   - Migrations added: `slots` CHECK constraint (`end_time > start_time`), partial unique index on active `bookings.fk_slot_id`, and search/filter indexes (normal B-tree indexes plus `pg_trgm` GIN trigram indexes on `services.title` and `services.location`).
   - Overlap prevention itself is handled in application code while holding the parent service row lock; the DB CHECK only rejects a single invalid slot range.
+- Customer booking creation (`POST /v1/customer/bookings`) is implemented.
+  - `StoreBookingRequest` validates `slot_uuid` exists and is not soft-deleted; `BookingPolicy::create` allows customers only.
+  - `Customer\BookingService::create()` runs in a transaction, locks the service row first then the slot row, and rechecks that the service is active, its vendor profile is approved, the slot is `available`, and `start_time` is in the future.
+  - On success it marks the slot `booked`, inserts a `pending` booking with the current service price snapshot, and returns the booking with its slot loaded.
+  - Conflicts throw `409` with messages from `lang/en/booking.php`. A duplicate active booking caught by the partial unique index (PostgreSQL `23505`) is also mapped to `409`.
 - Scheduled cleanup commands in `routes/console.php` using `withoutOverlapping()` (app timezone is `Asia/Kolkata`):
   - `app:block-past-slots` (`0 */12 * * *`): `Slot::blockPastSlots()` marks available slots with `start_time <= now` as `blocked`. Public service list also calls it before querying.
   - `app:complete-past-bookings` (`15 0 * * *`): `Booking::completePastBookings()` marks confirmed bookings whose non-deleted slot has ended as `completed`.
   - `app:expire-unpaid-bookings` (`30 */12 * * *`): `BookingService::expireUnpaidBookings()` cancels pending bookings older than 12 hours with no active `authorized`/`captured` payment. Soft-deleted payments count as no payment. Each booking runs in its own transaction with lock order service -> slot -> booking -> payments; locked rows are rechecked, null related rows are skipped, and the slot becomes `available`, or `blocked` if its start time has passed. Stripe payment cancellation and webhook handling are still TODO.
 
 Not started:
-- Bookings, Payments - the booking creation and payment flow. This includes the hardest part of the project: preventing double-booking on a slot under concurrent requests. Chosen strategy: pessimistic locking. Booking creation runs in a transaction, locks the slot row with `lockForUpdate()`, re-checks `slots.status` is `available`, marks it `booked`, then inserts the booking. The existing partial unique index on active `bookings.fk_slot_id` (`deleted_at IS NULL` and status not `cancelled`/`refunded`) is the final backstop; a unique violation or non-available slot maps to a clean conflict response. Cancelled/refunded booking rows stay as history and the slot becomes bookable again. Booking cancellation/refund lifecycle still needs to be designed and implemented. Refund rule: full refund if cancelled more than the cutoff before slot start, 50% refund if cancelled within the cutoff (`config('booking.cancellation_refund_cutoff_hours')`, default 4 hours from `CANCELLATION_REFUND_CUTOFF_HOURS`). The scheduled cleanup commands above exist, but the booking creation and payment routes are not built yet.
+- Payments and Stripe flow: PaymentIntent creation, webhook handling with signature verification, capture/confirm, and refunds. `payments` is one row per booking via unique `fk_booking_id`; `status` is not fillable and defaults to `authorized` at the DB level.
+- Booking cancellation and refund lifecycle. Refund rule: full refund if cancelled more than the cutoff before slot start, 50% refund if cancelled within the cutoff (`config('booking.cancellation_refund_cutoff_hours')`, default 4 hours from `CANCELLATION_REFUND_CUTOFF_HOURS`). Cancelled/refunded booking rows stay as history and the slot becomes bookable again, or `blocked` if its start time has passed.
+- Booking list/show for customer, vendor, and admin, and booking emails.
 - Deployment config beyond local dev.
 
 ## Folder structure, follow this exactly
@@ -289,7 +296,7 @@ Every controller response goes through `App\Libraries\ApiResponse`, either `::su
 
 The centralized handler returns the real HTTP status for Symfony/Laravel HTTP exceptions (404, 429, 410, 403, etc.). The final `Throwable` fallback always returns a generic 500 message so internal database errors and file paths are not exposed; Laravel still logs the real exception. Validation errors stay 422 with field errors.
 
-User-facing strings go through Laravel's i18n lang files (`lang/en/*.php`), organized by topic (`auth.php`, `otp.php`, `profile.php`, `mail.php`, `media.php`, `general.php`, `validation.php`, `vendor_profile.php`, `service.php`, `slot.php`). Never hardcode a user-facing message string directly in a controller or service. This was a specific requirement carried over from a past work project and kept here deliberately, even though this app is currently English-only. Email Mailable subjects and the text inside `resources/views/emails/*.blade.php` are currently still hardcoded English; will be English always. Follow the current setup.
+User-facing strings go through Laravel's i18n lang files (`lang/en/*.php`), organized by topic (`auth.php`, `otp.php`, `profile.php`, `mail.php`, `media.php`, `general.php`, `validation.php`, `vendor_profile.php`, `service.php`, `slot.php`, `booking.php`). Never hardcode a user-facing message string directly in a controller or service. This was a specific requirement carried over from a past work project and kept here deliberately, even though this app is currently English-only. Email Mailable subjects and the text inside `resources/views/emails/*.blade.php` are currently still hardcoded English; will be English always. Follow the current setup.
 
 ## Media and file storage
 
