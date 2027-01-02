@@ -1,0 +1,31 @@
+info:
+  name: create-booking
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{server}}/customer/bookings"
+  body:
+    type: json
+    data: |-
+      {
+        "slot_uuid": "{{slot_uuid}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const bookingUuid = res.getBody()?.data?.uuid;
+        if((bookingUuid != null) && (bookingUuid != undefined)) {
+          bru.setEnvVar('booking_uuid', bookingUuid);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

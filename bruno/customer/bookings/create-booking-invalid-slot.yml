@@ -1,0 +1,22 @@
+info:
+  name: create-booking-invalid-slot
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{server}}/customer/bookings"
+  body:
+    type: json
+    data: |-
+      {
+        "slot_uuid": "not-a-uuid"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

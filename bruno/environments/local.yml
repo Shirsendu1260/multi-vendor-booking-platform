@@ -12,3 +12,5 @@ variables:
     name: service_uuid
   - secret: true
     name: slot_uuid
+  - secret: true
+    name: booking_uuid

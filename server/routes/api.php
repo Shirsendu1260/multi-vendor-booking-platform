@@ -3,12 +3,14 @@
 use App\Http\Controllers\Admin\VendorProfileController as AdminVendorProfileController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\Customer\BookingController as CustomerBookingController;
 use App\Http\Controllers\Customer\ServiceController as CustomerServiceController;
 use App\Http\Controllers\Customer\VendorProfileController as CustomerVendorProfileController;
 use App\Http\Controllers\Vendor\ServiceController as VendorServiceController;
 use App\Http\Controllers\Vendor\SlotController as VendorSlotController;
 use App\Http\Middleware\EnsureAccessToken;
 use App\Libraries\ApiResponse;
+use App\Models\Booking;
 use App\Models\Service;
 use App\Models\Slot;
 use App\Models\VendorProfile;
@@ -79,6 +81,15 @@ Route::prefix('v1')->group(function() {
             Route::get('/', [CustomerVendorProfileController::class, 'viewOwn'])
                 // skipped the policy check here, controller fetches the row for Auth::id()
                 ->name('vendorProfile.viewOwn');
+        });
+
+        // Customer booking routes
+        Route::prefix('customer')->group(function() {
+            Route::prefix('bookings')->group(function() {
+                Route::post('/', [CustomerBookingController::class, 'store'])
+                    ->can('create', Booking::class)
+                    ->name('customer.bookings.store');
+            });
         });
 
         // Vendor service and slot management routes
